@@ -17,6 +17,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from environment variables (set by the GitHub Actions release workflow).
+    // Without them, assembleRelease still works locally and produces an unsigned APK.
+    val releaseKeystorePath: String? = System.getenv("KEYSTORE_FILE")
+    signingConfigs {
+        if (!releaseKeystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             versionNameSuffix = "-debug"
@@ -24,6 +38,7 @@ android {
         }
 
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             buildConfigField("boolean", "GLOBAL_DEBUG", "false")
             isDebuggable = false
             isMinifyEnabled = false
