@@ -38,6 +38,7 @@ class ActionRouter(
             is InputAction.ButtonUp -> AdbCommand.ButtonUp(action.button, nextSeq, now)
             is InputAction.Click -> AdbCommand.Click(action.button, nextSeq, now)
             is InputAction.Haptic -> null
+            is InputAction.SystemGesture -> null
         }
         if (command != null) {
             backend.enqueue(command)

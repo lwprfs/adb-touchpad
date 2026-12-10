@@ -10,7 +10,19 @@ data class EndpointConfig(
     val port: Int = 53535,
 )
 
+/** Percentages (0..[SettingsRepository.KEEP_ZONE_MAX_PERCENT]) of the screen edge that keep normal touch. */
+data class EdgeZones(
+    val left: Int = 5,
+    val top: Int = 5,
+    val right: Int = 5,
+    val bottom: Int = 5,
+)
+
+/** Action bound to a three-finger swipe direction. Order is persisted by ordinal; only append. */
+enum class SwipeAction { NONE, HOME, BACK, RECENTS, NOTIFICATIONS }
+
 class SettingsRepository(context: Context) {
+
     private val prefs = context.getSharedPreferences("touchpad_settings", Context.MODE_PRIVATE)
 
     private val _speedMultiplier = MutableStateFlow(prefs.getFloat(KEY_SPEED_MULTIPLIER, 1.0f))
@@ -178,6 +190,96 @@ class SettingsRepository(context: Context) {
         prefs.getBoolean(KEY_DEBUG_OVERLAY_ENABLED, DEFAULT_DEBUG_OVERLAY_ENABLED)
     )
     val debugOverlayEnabled: StateFlow<Boolean> = _debugOverlayEnabled.asStateFlow()
+
+    // ---- Floating touchpad window, side-keep zones and power-stop settings (applied immediately) ----
+    private val _touchpadWindowModeEnabled = MutableStateFlow(prefs.getBoolean(KEY_WINDOW_MODE, true))
+    val touchpadWindowModeEnabled: StateFlow<Boolean> = _touchpadWindowModeEnabled.asStateFlow()
+    private val _windowPosX = MutableStateFlow(prefs.getInt(KEY_WINDOW_POS_X, -1))
+    val windowPosX: StateFlow<Int> = _windowPosX.asStateFlow()
+    private val _windowPosY = MutableStateFlow(prefs.getInt(KEY_WINDOW_POS_Y, -1))
+    val windowPosY: StateFlow<Int> = _windowPosY.asStateFlow()
+    private val _navBarEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR, true))
+    val navBarEnabled: StateFlow<Boolean> = _navBarEnabled.asStateFlow()
+    private val _navCategoryNavigationEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_NAVIGATION, true))
+    val navCategoryNavigationEnabled: StateFlow<Boolean> = _navCategoryNavigationEnabled.asStateFlow()
+    private val _navCategoryMediaEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_MEDIA, true))
+    val navCategoryMediaEnabled: StateFlow<Boolean> = _navCategoryMediaEnabled.asStateFlow()
+    private val _navCategorySystemEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_SYSTEM, true))
+    val navCategorySystemEnabled: StateFlow<Boolean> = _navCategorySystemEnabled.asStateFlow()
+    private val _scrollStripInverted = MutableStateFlow(prefs.getBoolean(KEY_SCROLL_STRIP_INVERTED, false))
+    val scrollStripInverted: StateFlow<Boolean> = _scrollStripInverted.asStateFlow()
+    private val _windowWidthPercent = MutableStateFlow(
+        prefs.getInt(KEY_WINDOW_WIDTH, prefs.getInt(KEY_WINDOW_SCALE_LEGACY, 100)).coerceIn(WINDOW_SIZE_MIN, 100)
+    )
+    val windowWidthPercent: StateFlow<Int> = _windowWidthPercent.asStateFlow()
+    private val _windowHeightPercent = MutableStateFlow(
+        prefs.getInt(KEY_WINDOW_HEIGHT, 100).coerceIn(WINDOW_HEIGHT_MIN, WINDOW_HEIGHT_MAX)
+    )
+    val windowHeightPercent: StateFlow<Int> = _windowHeightPercent.asStateFlow()
+    private val _windowProportional = MutableStateFlow(prefs.getBoolean(KEY_WINDOW_PROPORTIONAL, true))
+    val windowProportional: StateFlow<Boolean> = _windowProportional.asStateFlow()
+    private val _windowOpacityPercent = MutableStateFlow(
+        prefs.getInt(KEY_WINDOW_OPACITY, 100).coerceIn(WINDOW_OPACITY_MIN, 100)
+    )
+    val windowOpacityPercent: StateFlow<Int> = _windowOpacityPercent.asStateFlow()
+    private val _scrollStripSensitivityPercent = MutableStateFlow(
+        prefs.getInt(KEY_STRIP_SENSITIVITY, 100).coerceIn(50, 300)
+    )
+    val scrollStripSensitivityPercent: StateFlow<Int> = _scrollStripSensitivityPercent.asStateFlow()
+
+    // ---- gesture switches / timings
+    private val _tapToClickEnabled = MutableStateFlow(prefs.getBoolean(KEY_TAP_TO_CLICK, true))
+    val tapToClickEnabled: StateFlow<Boolean> = _tapToClickEnabled.asStateFlow()
+    private val _tapTimeoutMs = MutableStateFlow(prefs.getInt(KEY_TAP_TIMEOUT_MS, 560).coerceIn(100, 1500))
+    val tapTimeoutMs: StateFlow<Int> = _tapTimeoutMs.asStateFlow()
+    private val _doubleTapIntervalMs = MutableStateFlow(prefs.getInt(KEY_DOUBLE_TAP_INTERVAL_MS, 320).coerceIn(100, 1000))
+    val doubleTapIntervalMs: StateFlow<Int> = _doubleTapIntervalMs.asStateFlow()
+    private val _twoFingerTapEnabled = MutableStateFlow(prefs.getBoolean(KEY_TWO_FINGER_TAP, true))
+    val twoFingerTapEnabled: StateFlow<Boolean> = _twoFingerTapEnabled.asStateFlow()
+    private val _twoFingerLongPressEnabled = MutableStateFlow(prefs.getBoolean(KEY_TWO_FINGER_LONG_PRESS, true))
+    val twoFingerLongPressEnabled: StateFlow<Boolean> = _twoFingerLongPressEnabled.asStateFlow()
+    private val _twoFingerScrollEnabled = MutableStateFlow(prefs.getBoolean(KEY_TWO_FINGER_SCROLL, true))
+    val twoFingerScrollEnabled: StateFlow<Boolean> = _twoFingerScrollEnabled.asStateFlow()
+    private val _threeFingerTapEnabled = MutableStateFlow(prefs.getBoolean(KEY_THREE_FINGER_TAP, true))
+    val threeFingerTapEnabled: StateFlow<Boolean> = _threeFingerTapEnabled.asStateFlow()
+    private val _threeFingerSwipeEnabled = MutableStateFlow(prefs.getBoolean(KEY_THREE_FINGER_SWIPE, true))
+    val threeFingerSwipeEnabled: StateFlow<Boolean> = _threeFingerSwipeEnabled.asStateFlow()
+    private val _swipeUpAction = MutableStateFlow(loadSwipe(KEY_SWIPE_UP, SwipeAction.HOME))
+    val swipeUpAction: StateFlow<SwipeAction> = _swipeUpAction.asStateFlow()
+    private val _swipeDownAction = MutableStateFlow(loadSwipe(KEY_SWIPE_DOWN, SwipeAction.NOTIFICATIONS))
+    val swipeDownAction: StateFlow<SwipeAction> = _swipeDownAction.asStateFlow()
+    private val _swipeLeftAction = MutableStateFlow(loadSwipe(KEY_SWIPE_LEFT, SwipeAction.BACK))
+    val swipeLeftAction: StateFlow<SwipeAction> = _swipeLeftAction.asStateFlow()
+    private val _swipeRightAction = MutableStateFlow(loadSwipe(KEY_SWIPE_RIGHT, SwipeAction.RECENTS))
+    val swipeRightAction: StateFlow<SwipeAction> = _swipeRightAction.asStateFlow()
+
+    // ---- fullscreen edge zones (percent of the screen, stored per orientation)
+    private val _keepEdgesEnabled = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_ENABLED, false))
+    val keepEdgesEnabled: StateFlow<Boolean> = _keepEdgesEnabled.asStateFlow()
+    private val _keepEdgesLinked = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_LINKED, true))
+    val keepEdgesLinked: StateFlow<Boolean> = _keepEdgesLinked.asStateFlow()
+    private val _keepEdgesLandscapeEnabled = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_LANDSCAPE, true))
+    val keepEdgesLandscapeEnabled: StateFlow<Boolean> = _keepEdgesLandscapeEnabled.asStateFlow()
+    private val _keepZonesPortrait = MutableStateFlow(loadZones("p"))
+    val keepZonesPortrait: StateFlow<EdgeZones> = _keepZonesPortrait.asStateFlow()
+    private val _keepZonesLandscape = MutableStateFlow(loadZones("l"))
+    val keepZonesLandscape: StateFlow<EdgeZones> = _keepZonesLandscape.asStateFlow()
+    private val _keepEdgesLiveApply = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_LIVE, false))
+    val keepEdgesLiveApply: StateFlow<Boolean> = _keepEdgesLiveApply.asStateFlow()
+
+    // ---- service control
+    private val _stopOnScreenOffEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_STOP_ON_SCREEN_OFF, prefs.getBoolean(KEY_STOP_ON_POWER_LEGACY, true))
+    )
+    val stopOnScreenOffEnabled: StateFlow<Boolean> = _stopOnScreenOffEnabled.asStateFlow()
+    private val _holdPowerStopEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_HOLD_POWER_STOP, prefs.getBoolean(KEY_STOP_ON_POWER_LEGACY, true))
+    )
+    val holdPowerStopEnabled: StateFlow<Boolean> = _holdPowerStopEnabled.asStateFlow()
+    private val _stopAlsoDisconnects = MutableStateFlow(prefs.getBoolean(KEY_STOP_ALSO_DISCONNECTS, false))
+    val stopAlsoDisconnects: StateFlow<Boolean> = _stopAlsoDisconnects.asStateFlow()
+    private val _keepServiceEnabled = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SERVICE, true))
+    val keepServiceEnabled: StateFlow<Boolean> = _keepServiceEnabled.asStateFlow()
 
     private val _endpointConfig = MutableStateFlow(EndpointConfig())
     val endpointConfig: StateFlow<EndpointConfig> = _endpointConfig.asStateFlow()
@@ -453,6 +555,209 @@ class SettingsRepository(context: Context) {
         _debugOverlayEnabled.value = enabled
     }
 
+    fun setTouchpadWindowModeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WINDOW_MODE, enabled).apply()
+        _touchpadWindowModeEnabled.value = enabled
+    }
+
+    fun setNavBarEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_BAR, enabled).apply()
+        _navBarEnabled.value = enabled
+    }
+
+    fun setNavCategoryNavigationEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_CAT_NAVIGATION, enabled).apply()
+        _navCategoryNavigationEnabled.value = enabled
+    }
+
+    fun setNavCategoryMediaEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_CAT_MEDIA, enabled).apply()
+        _navCategoryMediaEnabled.value = enabled
+    }
+
+    fun setNavCategorySystemEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_CAT_SYSTEM, enabled).apply()
+        _navCategorySystemEnabled.value = enabled
+    }
+
+    fun setScrollStripInverted(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SCROLL_STRIP_INVERTED, enabled).apply()
+        _scrollStripInverted.value = enabled
+    }
+
+    fun setKeepEdgesEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_EDGES_ENABLED, enabled).apply()
+        _keepEdgesEnabled.value = enabled
+    }
+
+    fun setKeepEdgesLinked(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_EDGES_LINKED, enabled).apply()
+        _keepEdgesLinked.value = enabled
+    }
+
+    fun setKeepEdgesLandscapeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_EDGES_LANDSCAPE, enabled).apply()
+        _keepEdgesLandscapeEnabled.value = enabled
+    }
+
+    fun setStopAlsoDisconnects(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STOP_ALSO_DISCONNECTS, enabled).apply()
+        _stopAlsoDisconnects.value = enabled
+    }
+
+    fun setWindowPosition(x: Int, y: Int) {
+        prefs.edit().putInt(KEY_WINDOW_POS_X, x).putInt(KEY_WINDOW_POS_Y, y).apply()
+        _windowPosX.value = x
+        _windowPosY.value = y
+    }
+
+    fun setWindowProportional(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WINDOW_PROPORTIONAL, enabled).apply()
+        _windowProportional.value = enabled
+    }
+
+    fun setTapToClickEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TAP_TO_CLICK, enabled).apply()
+        _tapToClickEnabled.value = enabled
+    }
+
+    fun setTwoFingerTapEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TWO_FINGER_TAP, enabled).apply()
+        _twoFingerTapEnabled.value = enabled
+    }
+
+    fun setTwoFingerLongPressEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TWO_FINGER_LONG_PRESS, enabled).apply()
+        _twoFingerLongPressEnabled.value = enabled
+    }
+
+    fun setTwoFingerScrollEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TWO_FINGER_SCROLL, enabled).apply()
+        _twoFingerScrollEnabled.value = enabled
+    }
+
+    fun setThreeFingerTapEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_THREE_FINGER_TAP, enabled).apply()
+        _threeFingerTapEnabled.value = enabled
+    }
+
+    fun setThreeFingerSwipeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_THREE_FINGER_SWIPE, enabled).apply()
+        _threeFingerSwipeEnabled.value = enabled
+    }
+
+    fun setKeepEdgesLiveApply(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_EDGES_LIVE, enabled).apply()
+        _keepEdgesLiveApply.value = enabled
+    }
+
+    fun setStopOnScreenOffEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STOP_ON_SCREEN_OFF, enabled).apply()
+        _stopOnScreenOffEnabled.value = enabled
+    }
+
+    fun setHoldPowerStopEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HOLD_POWER_STOP, enabled).apply()
+        _holdPowerStopEnabled.value = enabled
+    }
+
+    fun setKeepServiceEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_SERVICE, enabled).apply()
+        _keepServiceEnabled.value = enabled
+    }
+
+    fun setWindowWidthPercent(value: Int) {
+        val normalized = value.coerceIn(WINDOW_SIZE_MIN, 100)
+        prefs.edit().putInt(KEY_WINDOW_WIDTH, normalized).apply()
+        _windowWidthPercent.value = normalized
+    }
+
+    fun setWindowHeightPercent(value: Int) {
+        val normalized = value.coerceIn(WINDOW_HEIGHT_MIN, WINDOW_HEIGHT_MAX)
+        prefs.edit().putInt(KEY_WINDOW_HEIGHT, normalized).apply()
+        _windowHeightPercent.value = normalized
+    }
+
+    fun setWindowOpacityPercent(value: Int) {
+        val normalized = value.coerceIn(WINDOW_OPACITY_MIN, 100)
+        prefs.edit().putInt(KEY_WINDOW_OPACITY, normalized).apply()
+        _windowOpacityPercent.value = normalized
+    }
+
+    fun setScrollStripSensitivityPercent(value: Int) {
+        val normalized = value.coerceIn(50, 300)
+        prefs.edit().putInt(KEY_STRIP_SENSITIVITY, normalized).apply()
+        _scrollStripSensitivityPercent.value = normalized
+    }
+
+    fun setTapTimeoutMs(value: Int) {
+        val normalized = value.coerceIn(100, 1500)
+        prefs.edit().putInt(KEY_TAP_TIMEOUT_MS, normalized).apply()
+        _tapTimeoutMs.value = normalized
+    }
+
+    fun setDoubleTapIntervalMs(value: Int) {
+        val normalized = value.coerceIn(100, 1000)
+        prefs.edit().putInt(KEY_DOUBLE_TAP_INTERVAL_MS, normalized).apply()
+        _doubleTapIntervalMs.value = normalized
+    }
+
+    fun setSwipeUpAction(action: SwipeAction) {
+        prefs.edit().putInt(KEY_SWIPE_UP, action.ordinal).apply()
+        _swipeUpAction.value = action
+    }
+
+    fun setSwipeDownAction(action: SwipeAction) {
+        prefs.edit().putInt(KEY_SWIPE_DOWN, action.ordinal).apply()
+        _swipeDownAction.value = action
+    }
+
+    fun setSwipeLeftAction(action: SwipeAction) {
+        prefs.edit().putInt(KEY_SWIPE_LEFT, action.ordinal).apply()
+        _swipeLeftAction.value = action
+    }
+
+    fun setSwipeRightAction(action: SwipeAction) {
+        prefs.edit().putInt(KEY_SWIPE_RIGHT, action.ordinal).apply()
+        _swipeRightAction.value = action
+    }
+
+    fun setKeepZones(landscape: Boolean, zones: EdgeZones) {
+        val z = EdgeZones(
+            left = zones.left.coerceIn(0, KEEP_ZONE_MAX_PERCENT),
+            top = zones.top.coerceIn(0, KEEP_ZONE_MAX_PERCENT),
+            right = zones.right.coerceIn(0, KEEP_ZONE_MAX_PERCENT),
+            bottom = zones.bottom.coerceIn(0, KEEP_ZONE_MAX_PERCENT),
+        )
+        val prefix = if (landscape) "l" else "p"
+        prefs.edit()
+            .putInt("keep_zone_${prefix}_left", z.left)
+            .putInt("keep_zone_${prefix}_top", z.top)
+            .putInt("keep_zone_${prefix}_right", z.right)
+            .putInt("keep_zone_${prefix}_bottom", z.bottom)
+            .apply()
+        if (landscape) _keepZonesLandscape.value = z else _keepZonesPortrait.value = z
+    }
+
+    /** Restores every floating-window size setting to its default (position is reset separately). */
+    fun resetWindowSize() {
+        setWindowWidthPercent(100)
+        setWindowHeightPercent(100)
+        setWindowOpacityPercent(100)
+        setWindowProportional(true)
+    }
+
+    private fun loadSwipe(key: String, fallback: SwipeAction): SwipeAction {
+        val ordinal = prefs.getInt(key, fallback.ordinal)
+        return SwipeAction.values().getOrElse(ordinal) { fallback }
+    }
+
+    private fun loadZones(prefix: String): EdgeZones {
+        fun v(side: String) = prefs.getInt("keep_zone_${prefix}_$side", DEFAULT_KEEP_ZONE_PERCENT)
+            .coerceIn(0, KEEP_ZONE_MAX_PERCENT)
+        return EdgeZones(v("left"), v("top"), v("right"), v("bottom"))
+    }
+
     fun setEndpointConfig(host: String, port: Int) {
         _endpointConfig.value = EndpointConfig()
     }
@@ -529,6 +834,35 @@ class SettingsRepository(context: Context) {
             appendValue("debug_overlay_enabled", debugOverlayEnabled.value)
             appendValue("quick_toggle_overlay_enabled", quickToggleOverlayEnabled.value)
             appendValue("quick_toggle_right_auto_rotate_enabled", quickToggleRightAutoRotateEnabled.value)
+
+            appendSection("touchpad_window")
+            appendValue("window_mode_enabled", touchpadWindowModeEnabled.value)
+            appendValue("window_width_percent", windowWidthPercent.value)
+            appendValue("window_height_percent", windowHeightPercent.value)
+            appendValue("window_opacity_percent", windowOpacityPercent.value)
+            appendValue("scroll_strip_sensitivity_percent", scrollStripSensitivityPercent.value)
+            appendValue("nav_bar_enabled", navBarEnabled.value)
+
+            appendSection("gestures")
+            appendValue("tap_to_click_enabled", tapToClickEnabled.value)
+            appendValue("tap_timeout_ms", tapTimeoutMs.value)
+            appendValue("double_tap_interval_ms", doubleTapIntervalMs.value)
+            appendValue("two_finger_tap_enabled", twoFingerTapEnabled.value)
+            appendValue("two_finger_long_press_enabled", twoFingerLongPressEnabled.value)
+            appendValue("two_finger_scroll_enabled", twoFingerScrollEnabled.value)
+            appendValue("three_finger_tap_enabled", threeFingerTapEnabled.value)
+            appendValue("three_finger_swipe_enabled", threeFingerSwipeEnabled.value)
+
+            appendSection("fullscreen_edge_zones")
+            appendValue("keep_edges_enabled", keepEdgesEnabled.value)
+            appendValue("keep_edges_landscape_enabled", keepEdgesLandscapeEnabled.value)
+            appendValue("portrait_ltrb_percent", keepZonesPortrait.value.let { "${it.left},${it.top},${it.right},${it.bottom}" })
+            appendValue("landscape_ltrb_percent", keepZonesLandscape.value.let { "${it.left},${it.top},${it.right},${it.bottom}" })
+
+            appendSection("service")
+            appendValue("stop_on_screen_off_enabled", stopOnScreenOffEnabled.value)
+            appendValue("hold_power_stop_enabled", holdPowerStopEnabled.value)
+            appendValue("keep_service_enabled", keepServiceEnabled.value)
         }
     }
 
@@ -633,7 +967,13 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    private companion object {
+    companion object {
+        const val WINDOW_SIZE_MIN = 40
+        const val WINDOW_HEIGHT_MIN = 50
+        const val WINDOW_HEIGHT_MAX = 150
+        const val WINDOW_OPACITY_MIN = 30
+        const val KEEP_ZONE_MAX_PERCENT = 45
+
         const val KEY_SPEED_MULTIPLIER = "speed_multiplier"
         const val KEY_VERTICAL_SCROLL_PIXELS_PER_STEP = "vertical_scroll_pixels_per_step"
         const val KEY_HORIZONTAL_SCROLL_PIXELS_PER_STEP = "horizontal_scroll_pixels_per_step"
@@ -681,6 +1021,42 @@ class SettingsRepository(context: Context) {
         const val KEY_DEBUG_OVERLAY_ENABLED = "debug_overlay_enabled"
         const val KEY_QUICK_TOGGLE_OVERLAY_ENABLED = "quick_toggle_overlay_enabled"
         const val KEY_QUICK_TOGGLE_RIGHT_AUTO_ROTATE_ENABLED = "quick_toggle_right_auto_rotate_enabled"
+        const val KEY_WINDOW_MODE = "touchpad_window_mode_enabled"
+        const val KEY_WINDOW_SCALE_LEGACY = "window_scale_percent"
+        const val KEY_WINDOW_WIDTH = "window_width_percent"
+        const val KEY_WINDOW_HEIGHT = "window_height_percent"
+        const val KEY_WINDOW_PROPORTIONAL = "window_proportional"
+        const val KEY_WINDOW_OPACITY = "window_opacity_percent"
+        const val KEY_STRIP_SENSITIVITY = "scroll_strip_sensitivity_percent"
+        const val KEY_TAP_TO_CLICK = "tap_to_click_enabled"
+        const val KEY_TAP_TIMEOUT_MS = "tap_timeout_ms"
+        const val KEY_DOUBLE_TAP_INTERVAL_MS = "double_tap_interval_ms"
+        const val KEY_TWO_FINGER_TAP = "two_finger_tap_enabled"
+        const val KEY_TWO_FINGER_LONG_PRESS = "two_finger_long_press_enabled"
+        const val KEY_TWO_FINGER_SCROLL = "two_finger_scroll_enabled"
+        const val KEY_THREE_FINGER_TAP = "three_finger_tap_enabled"
+        const val KEY_THREE_FINGER_SWIPE = "three_finger_swipe_enabled"
+        const val KEY_SWIPE_UP = "swipe_up_action"
+        const val KEY_SWIPE_DOWN = "swipe_down_action"
+        const val KEY_SWIPE_LEFT = "swipe_left_action"
+        const val KEY_SWIPE_RIGHT = "swipe_right_action"
+        const val KEY_KEEP_EDGES_LIVE = "keep_edges_live_apply"
+        const val KEY_STOP_ON_SCREEN_OFF = "stop_on_screen_off_enabled"
+        const val KEY_HOLD_POWER_STOP = "hold_power_stop_enabled"
+        const val KEY_KEEP_SERVICE = "keep_service_enabled"
+        const val KEY_WINDOW_POS_X = "window_pos_x"
+        const val KEY_WINDOW_POS_Y = "window_pos_y"
+        const val KEY_NAV_BAR = "nav_bar_enabled"
+        const val KEY_NAV_CAT_NAVIGATION = "nav_category_navigation_enabled"
+        const val KEY_NAV_CAT_MEDIA = "nav_category_media_enabled"
+        const val KEY_NAV_CAT_SYSTEM = "nav_category_system_enabled"
+        const val KEY_SCROLL_STRIP_INVERTED = "scroll_strip_inverted"
+        const val KEY_KEEP_EDGES_ENABLED = "keep_edges_enabled"
+        const val KEY_KEEP_EDGES_LINKED = "keep_edges_linked"
+        const val KEY_KEEP_EDGES_LANDSCAPE = "keep_edges_landscape_enabled"
+        const val KEY_STOP_ON_POWER_LEGACY = "stop_on_power_button_enabled"
+        const val KEY_STOP_ALSO_DISCONNECTS = "stop_also_disconnects"
+        const val DEFAULT_KEEP_ZONE_PERCENT = 5
         const val DEFAULT_ENDPOINT_HOST = "127.0.0.1"
         const val DEFAULT_ENDPOINT_PORT = 53535
         const val DEFAULT_VERTICAL_SCROLL_PIXELS_PER_STEP = 40f
@@ -705,7 +1081,7 @@ class SettingsRepository(context: Context) {
         const val DEFAULT_SCROLL_DISPATCH_INTERVAL_MS = 2
         const val DEFAULT_FLING_DURATION_MS = 100
         const val DEFAULT_HOLD_DRAG_DELAY_MS = 200
-        const val DEFAULT_TAP_TO_DRAG_ENABLED = false
+        const val DEFAULT_TAP_TO_DRAG_ENABLED = true
         const val DEFAULT_DRAG_START_SLOP_PX = 8f
         const val DEFAULT_DRAG_FLICK_KICK_MS = 50
         const val DEFAULT_TWO_FINGER_SCROLL_GRACE_MS = 24

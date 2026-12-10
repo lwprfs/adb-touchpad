@@ -7,7 +7,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.database.ContentObserver
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Canvas
 import android.graphics.Color
@@ -91,6 +93,21 @@ class TouchpadAccessibilityService : AccessibilityService() {
     private var lastBiometricSeenAtMs: Long = 0L
     private var isForegroundNotificationActive = false
     private var autoRotateObserverRegistered = false
+    private var screenOffReceiverRegistered = false
+    private var windowModeJob: Job? = null
+    private var lastPowerMenuStopAtMs = 0L
+
+    private var restoreWanted = false
+    private var restoreJobs: List<Job> = emptyList()
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> stopRuntimeForPowerButton(reason = "screen_off")
+                ACTION_STOP_FROM_NOTIFICATION -> emergencyStop(reason = "notification_action")
+            }
+        }
+    }
 
     private val autoRotateObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
@@ -104,6 +121,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
         val container = (application as TouchpadApplication).appContainer
         appContainer = container
         registerAutoRotateObserver()
+        registerScreenOffReceiver()
         ensureForegroundNotification()
         updateServiceFlags(captureEnabled = false)
 
@@ -167,15 +185,36 @@ class TouchpadAccessibilityService : AccessibilityService() {
                     snapshot.mode != AppMode.FAULT
                 captureRequestedByRuntime = shouldEnable
                 reconcileTouchCapture(container, reason = "runtime_gate")
+                refreshForegroundState()
                 refreshQuickToggleOverlays(snapshot)
+            }
+        }
+        startRestoreTracking(container)
+        windowModeJob?.cancel()
+        windowModeJob = serviceScope.launch {
+            var first = true
+            container.settingsRepository.touchpadWindowModeEnabled.collect {
+                if (first) {
+                    first = false
+                } else {
+                    requestManualReconcile(reason = "window_mode_changed")
+                }
             }
         }
         refreshQuickToggleOverlays()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        touchInteractionCaptureController?.onConfigurationChanged(newConfig)
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val safeEvent = event ?: return
         val type = safeEvent.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            maybeStopForPowerMenu(safeEvent)
+        }
         if (type == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             touchInteractionCaptureController?.updateImeBounds(resolveImeBounds())
         }
@@ -204,7 +243,10 @@ class TouchpadAccessibilityService : AccessibilityService() {
         touchInteractionCaptureController?.disable()
         updateServiceFlags(captureEnabled = false)
         collectJob?.cancel()
+        windowModeJob?.cancel()
+        restoreJobs.forEach { it.cancel() }
         serviceScope.cancel()
+        unregisterScreenOffReceiver()
         unregisterAutoRotateObserver()
         detachQuickToggleOverlays()
         stopForegroundNotification()
@@ -220,6 +262,153 @@ class TouchpadAccessibilityService : AccessibilityService() {
         captureRequestedByRuntime = shouldRequest
         reconcileTouchCapture(container, reason = reason)
         refreshQuickToggleOverlays()
+        refreshForegroundState()
+    }
+
+    private fun registerScreenOffReceiver() {
+        if (screenOffReceiverRegistered) {
+            return
+        }
+        runCatching {
+            registerReceiver(screenOffReceiver, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(ACTION_STOP_FROM_NOTIFICATION)
+            }, Context.RECEIVER_NOT_EXPORTED)
+            screenOffReceiverRegistered = true
+        }.onFailure { error -> Log.w(TAG, "Failed to register screen-off receiver", error) }
+    }
+
+    private fun unregisterScreenOffReceiver() {
+        if (!screenOffReceiverRegistered) {
+            return
+        }
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        screenOffReceiverRegistered = false
+    }
+
+    /** Best effort: OEM power menus use different class names, so match a few well-known fragments. */
+    private fun maybeStopForPowerMenu(event: AccessibilityEvent) {
+        val packageName = event.packageName?.toString().orEmpty()
+        if (packageName != SYSTEM_UI_PACKAGE) {
+            return
+        }
+        val className = event.className?.toString().orEmpty()
+        val isPowerMenu = POWER_MENU_CLASS_HINTS.any { className.contains(it, ignoreCase = true) }
+        if (isPowerMenu) {
+            stopRuntimeForPowerButton(reason = "power_menu")
+        }
+    }
+
+    /**
+     * Power button pressed once (screen off) or held (power menu): stop touch capture so the phone is
+     * never left with a hidden capture layer. Controlled by the "stop on power button" setting.
+     */
+    private fun stopRuntimeForPowerButton(reason: String) {
+        val container = appContainer ?: return
+        val allowed = when (reason) {
+            "screen_off" -> container.settingsRepository.stopOnScreenOffEnabled.value
+            else -> container.settingsRepository.holdPowerStopEnabled.value
+        }
+        if (!allowed) {
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastPowerMenuStopAtMs < POWER_STOP_DEBOUNCE_MS) {
+            return
+        }
+        val active = container.overlayDesired.value || container.overlayAttached.value
+        if (!active) {
+            return
+        }
+        lastPowerMenuStopAtMs = now
+        Log.i(TAG, "Stopping touch capture because of power button reason=$reason")
+        container.overlayDesired.value = false
+        requestManualReconcile(reason = "power_$reason")
+        if (container.settingsRepository.stopAlsoDisconnects.value) {
+            container.autoConnectEnabled.value = false
+            container.sessionManager.disconnect()
+        }
+    }
+
+    /** Stops capture, releases input and disconnects ADB; nothing restarts it automatically afterwards. */
+    fun emergencyStop(reason: String = "emergency") {
+        val container = appContainer ?: return
+        Log.i(TAG, "Emergency stop reason=$reason")
+        restoreWanted = false
+        container.autoConnectEnabled.value = false
+        container.overlayDesired.value = false
+        requestManualReconcile(reason = "emergency_$reason")
+        container.sessionManager.disconnect()
+    }
+
+    /** Used by the Quick Settings tile. Returns true when capture is active after the call. */
+    fun toggleCaptureFromTile(): Boolean {
+        val container = appContainer ?: return false
+        val active = container.overlayDesired.value || container.overlayAttached.value
+        if (active) {
+            container.overlayDesired.value = false
+            requestManualReconcile(reason = "tile_off")
+            return false
+        }
+        val canEnable = container.sessionManager.isConnected.value &&
+            container.wirelessDebuggingPaired.value == true &&
+            container.runtimeStateMachine.mode.value != AppMode.FAULT
+        if (!canEnable) {
+            return false
+        }
+        container.overlayDesired.value = true
+        requestManualReconcile(reason = "tile_on")
+        return true
+    }
+
+    /**
+     * "Keep mouse service enabled": remember that capture was on, and turn it back on when the ADB session
+     * returns after a temporary drop. An explicit stop (capture turned off while still connected) clears it.
+     */
+    private fun startRestoreTracking(container: AppContainer) {
+        restoreJobs.forEach { it.cancel() }
+        restoreJobs = listOf(
+            serviceScope.launch {
+                container.overlayDesired.collect { desired ->
+                    if (desired) {
+                        restoreWanted = true
+                    } else if (container.sessionManager.isConnected.value) {
+                        restoreWanted = false
+                    }
+                }
+            },
+            serviceScope.launch {
+                container.sessionManager.isConnected.collect { connected ->
+                    if (
+                        connected &&
+                        restoreWanted &&
+                        container.settingsRepository.keepServiceEnabled.value &&
+                        !container.overlayDesired.value &&
+                        container.wirelessDebuggingPaired.value == true &&
+                        container.runtimeStateMachine.mode.value != AppMode.FAULT
+                    ) {
+                        Log.i(TAG, "Restoring touch capture after ADB reconnect")
+                        container.overlayDesired.value = true
+                    }
+                }
+            },
+            serviceScope.launch {
+                container.settingsRepository.keepServiceEnabled.collect { refreshForegroundState() }
+            },
+        )
+    }
+
+    /** Keeps the foreground notification only while needed unless "keep service enabled" is on. */
+    private fun refreshForegroundState() {
+        val container = appContainer ?: return
+        val needed = container.settingsRepository.keepServiceEnabled.value ||
+            container.overlayDesired.value ||
+            container.overlayAttached.value
+        if (needed) {
+            ensureForegroundNotification()
+        } else {
+            stopForegroundNotification()
+        }
     }
 
     private fun resolveImeBounds(): Rect? {
@@ -291,7 +480,8 @@ class TouchpadAccessibilityService : AccessibilityService() {
         if (shouldEnable) {
             val touchController = touchInteractionCaptureController
             if (touchController != null) {
-                updateServiceFlags(captureEnabled = true)
+                // Floating-window mode must NOT use touch-exploration capture, otherwise the whole screen is blocked.
+                updateServiceFlags(captureEnabled = !container.settingsRepository.touchpadWindowModeEnabled.value)
                 val touchInteractionEnabled = touchController.enable()
                 if (!touchInteractionEnabled) {
                     updateServiceFlags(captureEnabled = false)
@@ -692,7 +882,22 @@ class TouchpadAccessibilityService : AccessibilityService() {
         setOngoing(true)
         setShowWhen(false)
         setContentIntent(buildNotificationOpenAppIntent())
+        addAction(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            getString(R.string.notification_action_stop),
+            buildNotificationStopIntent(),
+        )
     }.build()
+
+    private fun buildNotificationStopIntent(): PendingIntent {
+        val intent = Intent(ACTION_STOP_FROM_NOTIFICATION).setPackage(packageName)
+        return PendingIntent.getBroadcast(
+            this,
+            FOREGROUND_NOTIFICATION_STOP_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
     private fun buildNotificationOpenAppIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -711,9 +916,13 @@ class TouchpadAccessibilityService : AccessibilityService() {
         const val TAG = "TouchpadA11yService"
         const val SYSTEM_UI_PACKAGE = "com.android.systemui"
         const val BIOMETRIC_PROMPT_ACTIVE_TTL_MS = 2_500L
+        const val POWER_STOP_DEBOUNCE_MS = 1_500L
+        val POWER_MENU_CLASS_HINTS = listOf("GlobalActions", "PowerMenu", "ShutdownUi", "GlobalActionsDialog")
         const val FOREGROUND_NOTIFICATION_CHANNEL_ID = "touchpad_runtime_service"
         const val FOREGROUND_NOTIFICATION_ID = 1001
         const val FOREGROUND_NOTIFICATION_REQUEST_CODE = 101
+        const val FOREGROUND_NOTIFICATION_STOP_REQUEST_CODE = 102
+        const val ACTION_STOP_FROM_NOTIFICATION = "com.alex.touchpad.action.STOP_FROM_NOTIFICATION"
         const val QUICK_TOGGLE_LEFT_TITLE = "TouchpadQuickToggleLeft"
         const val QUICK_TOGGLE_RIGHT_TITLE = "TouchpadQuickToggleRight"
         @Volatile

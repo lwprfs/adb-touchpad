@@ -13,6 +13,7 @@ import com.alex.touchpad.core.AppLog as Log
 import android.app.Dialog
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -85,14 +86,81 @@ class MainActivity : FragmentActivity() {
             SettingsTabSpec(title = getString(R.string.settings_tab_drag), layoutResId = R.layout.fragment_settings_drag),
             SettingsTabSpec(title = getString(R.string.settings_tab_haptics), layoutResId = R.layout.fragment_settings_haptics),
             SettingsTabSpec(title = getString(R.string.settings_tab_system), layoutResId = R.layout.fragment_settings_system),
+            SettingsTabSpec(
+                title = getString(R.string.settings_tab_touchpad),
+                fragmentFactory = { TouchpadLayoutSettingsFragment() },
+            ),
+            SettingsTabSpec(
+                title = getString(R.string.settings_tab_gestures),
+                fragmentFactory = { GestureSettingsFragment() },
+            ),
+            SettingsTabSpec(
+                title = getString(R.string.settings_tab_fullscreen),
+                fragmentFactory = { FullscreenSettingsFragment() },
+            ),
+            SettingsTabSpec(
+                title = getString(R.string.settings_tab_navigation),
+                fragmentFactory = { NavigationSettingsFragment() },
+            ),
+            SettingsTabSpec(
+                title = getString(R.string.settings_tab_service),
+                fragmentFactory = { ServiceSettingsFragment() },
+            ),
+        )
+        // Bottom navigation categories -> pages (indices into tabSpecs). Every page stays alive in the pager.
+        val categories = listOf(
+            Triple(R.string.category_mouse, R.drawable.ic_cat_mouse, listOf(1, 2, 4)),
+            Triple(R.string.category_touchpad, R.drawable.ic_cat_touchpad, listOf(6)),
+            Triple(R.string.category_gestures, R.drawable.ic_cat_gestures, listOf(3, 7)),
+            Triple(R.string.category_fullscreen, R.drawable.ic_cat_fullscreen, listOf(8)),
+            Triple(R.string.category_navigation, R.drawable.ic_cat_navigation, listOf(9)),
+            Triple(R.string.category_settings, R.drawable.ic_cat_settings, listOf(0, 5, 10)),
         )
         val tabLayout = findViewById<TabLayout>(R.id.settingsTabLayout)
         val viewPager = findViewById<ViewPager2>(R.id.settingsViewPager)
         viewPager.adapter = SettingsTabsAdapter(this, tabSpecs)
         viewPager.offscreenPageLimit = tabSpecs.size
-        TabLayoutMediator(tabLayout, viewPager) { tab, position ->
-            tab.text = tabSpecs[position].title
-        }.attach()
+        viewPager.isUserInputEnabled = false
+        val categoryTabLayout = findViewById<TabLayout>(R.id.categoryTabLayout)
+        var currentCategory = 0
+        fun selectCategory(index: Int) {
+            currentCategory = index
+            val pages = categories[index].third
+            tabLayout.clearOnTabSelectedListeners()
+            tabLayout.removeAllTabs()
+            pages.forEach { page ->
+                tabLayout.addTab(tabLayout.newTab().setText(tabSpecs[page].title).setTag(page), false)
+            }
+            tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) {
+                    (tab.tag as? Int)?.let { viewPager.setCurrentItem(it, false) }
+                }
+
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+
+                override fun onTabReselected(tab: TabLayout.Tab) = Unit
+            })
+            tabLayout.visibility = if (pages.size > 1) View.VISIBLE else View.GONE
+            tabLayout.getTabAt(0)?.select()
+            viewPager.setCurrentItem(pages.first(), false)
+        }
+        categories.forEach { (titleRes, iconRes, _) ->
+            categoryTabLayout.addTab(
+                categoryTabLayout.newTab().setText(getString(titleRes)).setIcon(iconRes),
+                false,
+            )
+        }
+        categoryTabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                selectCategory(tab.position)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
+        categoryTabLayout.getTabAt(0)?.select()
+        selectCategory(0)
 
         var lastPagerWheelSwitchAtMs = 0L
         viewPager.post {
@@ -113,10 +181,12 @@ class MainActivity : FragmentActivity() {
             }
 
             val direction = if (horizontalScroll > 0f) -1 else 1
-            val nextItem = (viewPager.currentItem + direction).coerceIn(0, tabSpecs.lastIndex)
+            val pages = categories[currentCategory].third
+            val currentIndex = pages.indexOf(viewPager.currentItem).coerceAtLeast(0)
+            val nextIndex = (currentIndex + direction).coerceIn(0, pages.lastIndex)
             lastPagerWheelSwitchAtMs = now
-            if (nextItem != viewPager.currentItem) {
-                viewPager.setCurrentItem(nextItem, true)
+            if (nextIndex != currentIndex) {
+                tabLayout.getTabAt(nextIndex)?.select()
             }
             true
         }

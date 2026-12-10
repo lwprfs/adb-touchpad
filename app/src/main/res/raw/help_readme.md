@@ -45,6 +45,21 @@ One-finger edge scroll:
 2. Keep pushing your finger farther in that same direction.
 3. After the activation distance is reached, edge scroll starts.
 
+Floating touchpad window (default):
+- Only the small pad window captures touch; the rest of the screen works normally.
+- Drag the bar on top of the pad to move it. The arrow button collapses it.
+- Bottom bar categories: Mouse, Touchpad (size, opacity, wheel), Gestures, Fullscreen (edge zones), Nav, Settings (service).
+- Left / Right buttons click at the cursor. Hold a button while moving the pad to drag.
+- The wheel strip next to the pad scrolls up and down like a mouse wheel.
+- Tap = click, double / triple tap = double / triple click, tap then tap again and drag = select, two-finger tap = right click, two-finger drag = scroll, three-finger tap = middle click, three-finger swipe = home / back / recents / notifications.
+
+Fullscreen mode and side strips:
+- Turn off the floating window to use the whole screen as a touchpad.
+- Fullscreen category -> "Keep side touch enabled": percentage strips per edge, separate portrait and landscape values, Apply / Cancel / Reset. The amber strips appear only in the settings preview.
+
+Power button:
+- Stops on screen off, and (best effort) when the power menu opens. Android does not allow normal apps to intercept the power button itself. Other stop options: notification Stop action, Quick Settings tile, Emergency stop in Settings -> Service.
+
 Notes:
 - Edge activation uses push distance, not a timer.
 - Once edge scroll starts, you can scroll in any direction.

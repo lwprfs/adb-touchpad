@@ -35,6 +35,7 @@ import com.alex.touchpad.core.FeedbackModule
 import com.alex.touchpad.input.ActionRouter
 import com.alex.touchpad.input.HapticFeedbackKind
 import com.alex.touchpad.input.InputAction
+import com.alex.touchpad.input.MouseButton
 import com.alex.touchpad.input.TouchpadEngine
 import com.alex.touchpad.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +82,8 @@ class TouchInteractionCaptureController(
     private val overScroller = OverScroller(service)
     private var controller: TouchInteractionController? = null
     private var enabled = false
+    private var windowModeActive = false
+    private var windowController: TouchpadWindowController? = null
     private var lastBoundsWidth = -1
     private var lastBoundsHeight = -1
     private var scrollDispatchJob: Job? = null
@@ -117,51 +120,10 @@ class TouchInteractionCaptureController(
 
     private val callback = object : TouchInteractionController.Callback {
         override fun onMotionEvent(event: MotionEvent) {
-            if (!enabled) {
+            if (!enabled || windowModeActive) {
                 return
             }
-            updateBoundsFromDisplay()
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                if (shouldDelegateImeTouch(event)) {
-                    delegateCurrentGestureToSystem(event, reason = "ime")
-                    return
-                }
-                if (shouldDelegateNavigationTouch(event)) {
-                    delegateCurrentGestureToSystem(event, reason = "navigation")
-                    return
-                }
-            }
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                resetTouchDeltaResiduals()
-                actionRouter.route(InputAction.TouchContact(active = true))
-            }
-            val previousFingerX = lastFingerX
-            val previousFingerY = lastFingerY
-            lastFingerX = event.getX(0)
-            lastFingerY = event.getY(0)
-            debugOverlayView?.updateFinger(lastFingerX, lastFingerY)
-            val actions = touchpadEngine.onTouchEvent(event)
-            routeActions(actions)
-            if (
-                event.actionMasked == MotionEvent.ACTION_MOVE &&
-                event.pointerCount == 1 &&
-                !previousFingerX.isNaN() &&
-                !previousFingerY.isNaN()
-            ) {
-                val touchDelta = consumeTouchDelta(
-                    rawDx = lastFingerX - previousFingerX,
-                    rawDy = lastFingerY - previousFingerY,
-                )
-                if (touchDelta != null) {
-                    actionRouter.route(touchDelta)
-                }
-            } else if (event.pointerCount != 1 || event.actionMasked != MotionEvent.ACTION_MOVE) {
-                resetTouchDeltaResiduals()
-            }
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                resetTouchDeltaResiduals()
-                actionRouter.route(InputAction.TouchContact(active = false))
-            }
+            handleMotion(event, allowDelegation = true)
         }
 
         override fun onStateChanged(state: Int) {
@@ -169,18 +131,117 @@ class TouchInteractionCaptureController(
         }
     }
 
-    fun enable(): Boolean {
-        if (enabled) {
-            return true
+    private fun handleMotion(event: MotionEvent, allowDelegation: Boolean) {
+        updateBoundsFromDisplay()
+        if (allowDelegation && event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (shouldDelegateImeTouch(event)) {
+                delegateCurrentGestureToSystem(event, reason = "ime")
+                return
+            }
+            if (shouldDelegateNavigationTouch(event)) {
+                delegateCurrentGestureToSystem(event, reason = "navigation")
+                return
+            }
+            if (shouldDelegateKeepZoneTouch(event)) {
+                delegateCurrentGestureToSystem(event, reason = "keep_zone")
+                return
+            }
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return false
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            resetTouchDeltaResiduals()
+            actionRouter.route(InputAction.TouchContact(active = true))
+        }
+        val previousFingerX = lastFingerX
+        val previousFingerY = lastFingerY
+        lastFingerX = event.getX(0)
+        lastFingerY = event.getY(0)
+        if (allowDelegation) {
+            debugOverlayView?.updateFinger(lastFingerX, lastFingerY)
+        }
+        val actions = touchpadEngine.onTouchEvent(event)
+        routeActions(actions)
+        if (
+            event.actionMasked == MotionEvent.ACTION_MOVE &&
+            event.pointerCount == 1 &&
+            !previousFingerX.isNaN() &&
+            !previousFingerY.isNaN()
+        ) {
+            val touchDelta = consumeTouchDelta(
+                rawDx = lastFingerX - previousFingerX,
+                rawDy = lastFingerY - previousFingerY,
+            )
+            if (touchDelta != null) {
+                actionRouter.route(touchDelta)
+            }
+        } else if (event.pointerCount != 1 || event.actionMasked != MotionEvent.ACTION_MOVE) {
+            resetTouchDeltaResiduals()
+        }
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            resetTouchDeltaResiduals()
+            actionRouter.route(InputAction.TouchContact(active = false))
+        }
+    }
+
+    private val windowHost = object : TouchpadWindowController.Host {
+        override fun onPadMotion(event: MotionEvent) {
+            if (!enabled || !windowModeActive) {
+                return
+            }
+            handleMotion(event, allowDelegation = false)
+        }
+
+        override fun onMouseButton(button: MouseButton, down: Boolean) {
+            cancelFling()
+            actionRouter.route(if (down) InputAction.ButtonDown(button) else InputAction.ButtonUp(button))
+        }
+
+        override fun onScrollStripBegin() {
+            cancelFling()
+            routeActions(touchpadEngine.onScrollStripBegin())
+        }
+
+        override fun onScrollStripMove(dx: Float, dy: Float, eventTimeMs: Long) {
+            val gain = settingsRepository.scrollStripSensitivityPercent.value / 100f
+            routeActions(
+                touchpadEngine.onScrollStripMove(
+                    rawDx = dx * gain,
+                    rawDy = dy * gain,
+                    eventTimeMs = eventTimeMs,
+                    inverted = settingsRepository.scrollStripInverted.value,
+                ),
+            )
+        }
+
+        override fun onScrollStripEnd() {
+            routeActions(touchpadEngine.onScrollStripEnd())
+        }
+    }
+
+    fun enable(): Boolean {
+        val wantWindowMode = settingsRepository.touchpadWindowModeEnabled.value
+        if (enabled) {
+            if (wantWindowMode == windowModeActive) {
+                return true
+            }
+            // Mode switched while running: tear down the old mode silently and start the new one.
+            teardown(silent = true)
         }
 
         return runCatching {
-            val touchController = service.getTouchInteractionController(Display.DEFAULT_DISPLAY)
-            touchController.registerCallback(null, callback)
-            controller = touchController
+            if (wantWindowMode) {
+                val window = TouchpadWindowController(service, settingsRepository, feedbackModule, windowHost)
+                windowController = window
+                windowModeActive = true
+                window.show()
+            } else {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    return@runCatching false
+                }
+                val touchController = service.getTouchInteractionController(Display.DEFAULT_DISPLAY)
+                touchController.registerCallback(null, callback)
+                controller = touchController
+                windowModeActive = false
+            }
             enabled = true
             updateBoundsFromDisplay()
             cursorStateStore.resetToCenter()
@@ -190,21 +251,39 @@ class TouchInteractionCaptureController(
             ensureEdgeHighlightOverlay()
             ensureDebugOverlay()
             feedbackModule.onOverlayToggle(true)
-            Log.i(TAG, "TouchInteraction capture enabled")
+            Log.i(TAG, "TouchInteraction capture enabled windowMode=$windowModeActive")
             true
         }.getOrElse { error ->
             Log.w(TAG, "Failed to enable TouchInteraction capture", error)
+            windowController?.destroy()
+            windowController = null
+            windowModeActive = false
             overlayAttachedState.value = false
             false
         }
     }
 
+    fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        windowController?.onConfigurationChanged(newConfig)
+    }
+
+    fun performGesture(kind: com.alex.touchpad.input.SystemGestureKind) {
+        NavActionExecutor.executeGesture(service, kind)
+    }
+
     fun disable() {
+        teardown(silent = false)
+    }
+
+    private fun teardown(silent: Boolean) {
         val currentController = controller
         if (currentController != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { currentController.unregisterCallback(callback) }
                 .onFailure { error -> Log.w(TAG, "Failed to unregister TouchInteraction callback", error) }
         }
+        windowController?.destroy()
+        windowController = null
+        windowModeActive = false
         clearScrollPipeline(sendStopMarker = true)
         resetTouchDeltaResiduals()
         lastFingerX = Float.NaN
@@ -216,7 +295,9 @@ class TouchInteractionCaptureController(
         if (enabled) {
             enabled = false
             overlayAttachedState.value = false
-            feedbackModule.onOverlayToggle(false)
+            if (!silent) {
+                feedbackModule.onOverlayToggle(false)
+            }
             Log.i(TAG, "TouchInteraction capture disabled")
         }
     }
@@ -239,9 +320,15 @@ class TouchInteractionCaptureController(
 
                 is InputAction.ScrollBy -> onScrollAction(action)
                 is InputAction.ScrollFling -> onScrollFlingAction(action)
+                is InputAction.SystemGesture -> performGesture(action.kind)
                 else -> {
                     cancelFling()
                     actionRouter.route(action)
+                    if (action is InputAction.ButtonDown && action.button == MouseButton.LEFT) {
+                        windowController?.setDragActive(true)
+                    } else if (action is InputAction.ButtonUp && action.button == MouseButton.LEFT) {
+                        windowController?.setDragActive(false)
+                    }
                 }
             }
         }
@@ -686,6 +773,50 @@ class TouchInteractionCaptureController(
         val inLeftNav = navInsets.left > 0 && touchX <= navInsets.left
         val inRightNav = navInsets.right > 0 && touchX >= (displayWidth - navInsets.right)
         return inBottomNav || inLeftNav || inRightNav
+    }
+
+    /**
+     * Fullscreen mode only: touches that start inside the user-configured side strips are handed
+     * back to the system so those parts of the screen keep working with normal touch.
+     */
+    private fun shouldDelegateKeepZoneTouch(event: MotionEvent): Boolean {
+        if (!settingsRepository.keepEdgesEnabled.value) {
+            return false
+        }
+        val width = lastBoundsWidth
+        val height = lastBoundsHeight
+        if (width <= 0 || height <= 0) {
+            return false
+        }
+        val landscape = width > height
+        if (landscape && !settingsRepository.keepEdgesLandscapeEnabled.value) {
+            return false
+        }
+        val zones = if (landscape) {
+            settingsRepository.keepZonesLandscape.value
+        } else {
+            settingsRepository.keepZonesPortrait.value
+        }
+        // Percentages are relative to the axis of each edge; pairs are shrunk so >= 10% always stays mouse-controlled.
+        var left = width * zones.left / 100f
+        var right = width * zones.right / 100f
+        var top = height * zones.top / 100f
+        var bottom = height * zones.bottom / 100f
+        val maxHorizontal = width * 0.9f
+        val maxVertical = height * 0.9f
+        if (left + right > maxHorizontal) {
+            val factor = maxHorizontal / (left + right)
+            left *= factor
+            right *= factor
+        }
+        if (top + bottom > maxVertical) {
+            val factor = maxVertical / (top + bottom)
+            top *= factor
+            bottom *= factor
+        }
+        val x = event.getX(0)
+        val y = event.getY(0)
+        return x < left || x > width - right || y < top || y > height - bottom
     }
 
     private fun delegateCurrentGestureToSystem(downEvent: MotionEvent, reason: String) {

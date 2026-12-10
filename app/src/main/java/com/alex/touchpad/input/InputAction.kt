@@ -13,7 +13,16 @@ enum class HapticFeedbackKind {
     DRAG_START,
 }
 
+enum class SystemGestureKind {
+    HOME,
+    BACK,
+    RECENTS,
+    NOTIFICATIONS,
+}
+
 sealed interface InputAction {
+    /** Three-finger swipe; handled by the capture controller via accessibility global actions. */
+    data class SystemGesture(val kind: SystemGestureKind) : InputAction
     data class MoveBy(val dx: Int, val dy: Int) : InputAction
     data class ScrollBy(val dx: Int, val dy: Int) : InputAction
     data class ScrollFling(

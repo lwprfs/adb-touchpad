@@ -60,6 +60,27 @@
         android:layout_weight="1"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp" />
+        android:layout_marginBottom="8dp" />
+
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/categoryTabLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_tabbar_steel"
+        app:tabBackground="@drawable/bg_category_item"
+        app:tabGravity="fill"
+        app:tabIconTint="@color/category_item_tint"
+        app:tabIndicatorHeight="0dp"
+        app:tabInlineLabel="false"
+        app:tabMinWidth="0dp"
+        app:tabMode="fixed"
+        app:tabPaddingEnd="2dp"
+        app:tabPaddingStart="2dp"
+        app:tabSelectedTextColor="#F8FBFF"
+        app:tabTextAppearance="@style/TextAppearance.Touchpad.CategoryTab"
+        app:tabTextColor="#BCC4CD" />
 
 </LinearLayout>

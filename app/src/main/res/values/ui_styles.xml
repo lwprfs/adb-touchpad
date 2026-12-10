@@ -28,4 +28,9 @@
         <item name="thumbTint">@color/switch_thumb_steel</item>
         <item name="trackTint">@color/switch_track_steel</item>
     </style>
+    <style name="TextAppearance.Touchpad.CategoryTab" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">10sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:maxLines">1</item>
+    </style>
 </resources>

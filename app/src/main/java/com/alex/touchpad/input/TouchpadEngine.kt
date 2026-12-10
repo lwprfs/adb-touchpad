@@ -3,6 +3,7 @@ package com.alex.touchpad.input
 import android.view.MotionEvent
 import com.alex.touchpad.core.CursorStateStore
 import com.alex.touchpad.settings.SettingsRepository
+import com.alex.touchpad.settings.SwipeAction
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -48,6 +49,33 @@ class TouchpadEngine(
     private var axisLockAccumDx = 0f
     private var axisLockAccumDy = 0f
 
+    private var threeFingerActive = false
+    private var threeFingerDownCentroidX = 0f
+    private var threeFingerDownCentroidY = 0f
+    private var threeFingerLastCentroidX = 0f
+    private var threeFingerLastCentroidY = 0f
+    private var threeFingerDownAtMs = 0L
+    private var suppressUntilAllUp = false
+    private var twoFingerLongPressFired = false
+
+    /** Scroll-strip (mouse wheel widget) support: vertical drag deltas in px. */
+    fun onScrollStripBegin(): List<InputAction> = synchronized(stateLock) {
+        resetScrollMotionState()
+        emptyList()
+    }
+
+    fun onScrollStripMove(rawDx: Float, rawDy: Float, eventTimeMs: Long, inverted: Boolean): List<InputAction> = synchronized(stateLock) {
+        // buildScrollActions uses the two-finger vertical sign; flip it for an inverted strip.
+        val dy = if (inverted) -rawDy else rawDy
+        buildScrollActions(rawDx = rawDx, rawDy = dy, allowHorizontal = abs(rawDx) > 0f, eventTimeMs = eventTimeMs)
+    }
+
+    fun onScrollStripEnd(): List<InputAction> = synchronized(stateLock) {
+        val fling = buildScrollFlingAction()
+        resetScrollMotionState()
+        if (fling != null) listOf(fling) else listOf(InputAction.ScrollBy(0, 0))
+    }
+
     fun onTouchEvent(event: MotionEvent): List<InputAction> = synchronized(stateLock) {
         expirePendingGestures(event.eventTime)
         val timedActions = when (event.actionMasked) {
@@ -63,7 +91,11 @@ class TouchpadEngine(
             MotionEvent.ACTION_POINTER_DOWN -> handlePointerDown(event)
 
             MotionEvent.ACTION_MOVE -> {
-                if (event.pointerCount > 2) {
+                if (event.pointerCount == 3 && threeFingerActive) {
+                    threeFingerLastCentroidX = (event.getX(0) + event.getX(1) + event.getX(2)) / 3f
+                    threeFingerLastCentroidY = (event.getY(0) + event.getY(1) + event.getY(2)) / 3f
+                    emptyList()
+                } else if (event.pointerCount > 2) {
                     val hadTwoFingerScroll = twoFingerScrolling
                     twoFingerActive = false
                     twoFingerScrolling = false
@@ -75,6 +107,8 @@ class TouchpadEngine(
                     } else {
                         emptyList()
                     }
+                } else if (event.pointerCount == 2 && suppressUntilAllUp) {
+                    emptyList()
                 } else if (event.pointerCount == 2) {
                     if (!twoFingerActive) {
                         beginTwoFingerGesture(event)
@@ -113,7 +147,7 @@ class TouchpadEngine(
 
     fun onTick(nowMs: Long): List<InputAction> = synchronized(stateLock) {
         expirePendingGestures(nowMs)
-        val timedActions = armHoldDragIfDue(nowMs)
+        val timedActions = armHoldDragIfDue(nowMs) + fireTwoFingerLongPressIfDue(nowMs)
         val inertiaActions = advanceDragReleaseInertia(nowMs)
         when {
             timedActions.isEmpty() -> inertiaActions
@@ -124,6 +158,8 @@ class TouchpadEngine(
 
     private fun handleActionDown(event: MotionEvent): List<InputAction> {
         val actions = mutableListOf<InputAction>()
+        suppressUntilAllUp = false
+        threeFingerActive = false
         actions += cancelDragReleaseInertiaIfNeeded()
         val armSecondTapDrag = shouldArmSecondTapDrag(event)
         val holdAllowed = pendingLeftTapAtMs <= 0L || armSecondTapDrag
@@ -157,6 +193,8 @@ class TouchpadEngine(
     private fun handlePointerDown(event: MotionEvent): List<InputAction> {
         val actions = mutableListOf<InputAction>()
         when {
+            event.pointerCount == 2 && suppressUntilAllUp -> Unit
+
             event.pointerCount == 2 -> {
                 if (primaryState is PrimaryPointerState.Dragging) {
                     actions += InputAction.ButtonUp(MouseButton.LEFT)
@@ -171,6 +209,12 @@ class TouchpadEngine(
                 twoFingerScrolling = false
                 twoFingerTapMoved = true
                 resetScrollMotionState()
+                suppressUntilAllUp = true
+                if (event.pointerCount == 3 &&
+                    (settingsRepository.threeFingerTapEnabled.value || settingsRepository.threeFingerSwipeEnabled.value)
+                ) {
+                    beginThreeFingerGesture(event)
+                }
                 if (hadTwoFingerScroll) {
                     actions += InputAction.ScrollBy(0, 0)
                 }
@@ -181,6 +225,13 @@ class TouchpadEngine(
 
     private fun handlePointerUp(event: MotionEvent): List<InputAction> {
         val actions = mutableListOf<InputAction>()
+        if (threeFingerActive) {
+            actions += finishThreeFingerGesture(event)
+            return actions
+        }
+        if (suppressUntilAllUp) {
+            return actions
+        }
         val wasTwoFinger = twoFingerActive && event.pointerCount == 2
         if (wasTwoFinger) {
             val (centroidX, centroidY) = twoFingerCentroid(event)
@@ -193,7 +244,7 @@ class TouchpadEngine(
                 moveFromDownX < TWO_FINGER_TAP_SLOP_PX &&
                 moveFromDownY < TWO_FINGER_TAP_SLOP_PX
 
-            if (isTwoFingerTap) {
+            if (isTwoFingerTap && !twoFingerLongPressFired && settingsRepository.twoFingerTapEnabled.value) {
                 actions += InputAction.Click(MouseButton.RIGHT)
                 actions += InputAction.Haptic(HapticFeedbackKind.RIGHT_CLICK)
             }
@@ -242,6 +293,16 @@ class TouchpadEngine(
 
     private fun handleActionUp(event: MotionEvent): List<InputAction> {
         val stateBeforeUp = primaryState
+        if (suppressUntilAllUp || threeFingerActive) {
+            suppressUntilAllUp = false
+            threeFingerActive = false
+            primaryState = PrimaryPointerState.Idle
+            twoFingerActive = false
+            twoFingerScrolling = false
+            resetScrollMotionState()
+            resetPointerMotionState()
+            return emptyList()
+        }
 
         if (stateBeforeUp is PrimaryPointerState.Dragging) {
             primaryState = PrimaryPointerState.Idle
@@ -274,7 +335,7 @@ class TouchpadEngine(
                 (event.y - tracking.downY).toDouble(),
             ).toFloat()
             tracking.tapEligible &&
-                tapDuration <= TAP_TIMEOUT_MS &&
+                tapDuration <= settingsRepository.tapTimeoutMs.value &&
                 distance < TAP_SLOP_PX
         } else {
             false
@@ -287,7 +348,7 @@ class TouchpadEngine(
         primaryState = PrimaryPointerState.Idle
         resetScrollMotionState()
 
-        return if (isTap) {
+        return if (isTap && settingsRepository.tapToClickEnabled.value) {
             val guardMs = settingsRepository.doubleClickGuardMs.value.toLong()
             val blockedByGuard = guardMs > 0L &&
                 lastLeftClickAtMs >= 0L &&
@@ -312,8 +373,59 @@ class TouchpadEngine(
         }
     }
 
+    private fun beginThreeFingerGesture(event: MotionEvent) {
+        threeFingerActive = true
+        val cx = (event.getX(0) + event.getX(1) + event.getX(2)) / 3f
+        val cy = (event.getY(0) + event.getY(1) + event.getY(2)) / 3f
+        threeFingerDownCentroidX = cx
+        threeFingerDownCentroidY = cy
+        threeFingerLastCentroidX = cx
+        threeFingerLastCentroidY = cy
+        threeFingerDownAtMs = event.eventTime
+    }
+
+    private fun finishThreeFingerGesture(event: MotionEvent): List<InputAction> {
+        threeFingerActive = false
+        val dx = threeFingerLastCentroidX - threeFingerDownCentroidX
+        val dy = threeFingerLastCentroidY - threeFingerDownCentroidY
+        val duration = event.eventTime - threeFingerDownAtMs
+        val distance = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+        return when {
+            distance < THREE_FINGER_TAP_SLOP_PX && duration <= THREE_FINGER_TAP_TIMEOUT_MS -> {
+                if (settingsRepository.threeFingerTapEnabled.value) {
+                    listOf(
+                        InputAction.Click(MouseButton.MIDDLE),
+                        InputAction.Haptic(HapticFeedbackKind.CLICK),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+
+            distance >= THREE_FINGER_SWIPE_MIN_PX && settingsRepository.threeFingerSwipeEnabled.value -> {
+                val action = if (abs(dx) > abs(dy)) {
+                    if (dx < 0f) settingsRepository.swipeLeftAction.value else settingsRepository.swipeRightAction.value
+                } else {
+                    if (dy < 0f) settingsRepository.swipeUpAction.value else settingsRepository.swipeDownAction.value
+                }
+                val kind = when (action) {
+                    SwipeAction.HOME -> SystemGestureKind.HOME
+                    SwipeAction.BACK -> SystemGestureKind.BACK
+                    SwipeAction.RECENTS -> SystemGestureKind.RECENTS
+                    SwipeAction.NOTIFICATIONS -> SystemGestureKind.NOTIFICATIONS
+                    SwipeAction.NONE -> null
+                }
+                if (kind != null) listOf(InputAction.SystemGesture(kind)) else emptyList()
+            }
+
+            else -> emptyList()
+        }
+    }
+
     private fun handleCancel(): List<InputAction> {
         val actions = mutableListOf<InputAction>()
+        threeFingerActive = false
+        suppressUntilAllUp = false
         val hadScrolling = twoFingerScrolling
         if (primaryState is PrimaryPointerState.Dragging) {
             actions += InputAction.ButtonUp(MouseButton.LEFT)
@@ -443,6 +555,23 @@ class TouchpadEngine(
         }
     }
 
+    private fun fireTwoFingerLongPressIfDue(nowMs: Long): List<InputAction> {
+        if (!twoFingerActive || twoFingerScrolling || twoFingerTapMoved || twoFingerLongPressFired) {
+            return emptyList()
+        }
+        if (!settingsRepository.twoFingerLongPressEnabled.value) {
+            return emptyList()
+        }
+        if (nowMs - twoFingerDownAtMs < TWO_FINGER_LONG_PRESS_MS) {
+            return emptyList()
+        }
+        twoFingerLongPressFired = true
+        return listOf(
+            InputAction.Click(MouseButton.RIGHT),
+            InputAction.Haptic(HapticFeedbackKind.RIGHT_CLICK),
+        )
+    }
+
     private fun armHoldDragIfDue(nowMs: Long): List<InputAction> {
         val tracking = primaryState as? PrimaryPointerState.Tracking ?: return emptyList()
         if (!tracking.holdEligible) {
@@ -478,6 +607,10 @@ class TouchpadEngine(
         val moveFromDownY = abs(centroidY - twoFingerDownCentroidY)
         if (moveFromDownX >= TWO_FINGER_TAP_SLOP_PX || moveFromDownY >= TWO_FINGER_TAP_SLOP_PX) {
             twoFingerTapMoved = true
+        }
+
+        if (!settingsRepository.twoFingerScrollEnabled.value) {
+            return emptyList()
         }
 
         if (!twoFingerScrolling) {
@@ -684,7 +817,7 @@ class TouchpadEngine(
             return false
         }
         val elapsed = event.eventTime - pendingLeftTapAtMs
-        if (elapsed > LEFT_DRAG_SECOND_TAP_TIMEOUT_MS) {
+        if (elapsed > settingsRepository.doubleTapIntervalMs.value) {
             clearPendingLeftTap()
             return false
         }
@@ -701,7 +834,7 @@ class TouchpadEngine(
     }
 
     private fun expirePendingGestures(nowMs: Long) {
-        if (pendingLeftTapAtMs > 0L && nowMs - pendingLeftTapAtMs > LEFT_DRAG_SECOND_TAP_TIMEOUT_MS) {
+        if (pendingLeftTapAtMs > 0L && nowMs - pendingLeftTapAtMs > settingsRepository.doubleTapIntervalMs.value) {
             clearPendingLeftTap()
         }
     }
@@ -759,6 +892,7 @@ class TouchpadEngine(
         twoFingerDownCentroidX = centroidX
         twoFingerDownCentroidY = centroidY
         twoFingerDownAtMs = event.eventTime
+        twoFingerLongPressFired = false
         resetScrollMotionState()
     }
 
@@ -859,6 +993,12 @@ class TouchpadEngine(
         // Two-finger right click: one two-finger tap (staggered finger-down is allowed).
         private const val TWO_FINGER_TAP_SLOP_PX = 36f
         private const val TWO_FINGER_TAP_TIMEOUT_MS = 260L
+        private const val TWO_FINGER_LONG_PRESS_MS = 550L
+
+        // Three-finger tap = middle click, three-finger swipe = system gesture.
+        private const val THREE_FINGER_TAP_SLOP_PX = 40f
+        private const val THREE_FINGER_TAP_TIMEOUT_MS = 320L
+        private const val THREE_FINGER_SWIPE_MIN_PX = 90f
 
         // Scroll command output is intentionally damped relative to pointer movement.
         private const val SCROLL_GAIN_FACTOR = 0.10f
