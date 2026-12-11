@@ -2,6 +2,7 @@ package com.alex.touchpad.ui.status
 
 import android.Manifest
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -97,15 +98,44 @@ class SystemStatusMonitor(
         return runCatching { Settings.Global.getInt(appContext.contentResolver, name, 0) == 1 }.getOrDefault(false)
     }
 
+    /**
+     * True when the user has switched the service on. Three independent signals are checked because
+     * none is reliable on every device: the live service instance (proof it is connected), the
+     * secure-settings list (always current, also when granted over ADB or restored after an update),
+     * and AccessibilityManager (can be stale or empty on some OEM builds).
+     */
     private fun isAccessibilityServiceEnabled(): Boolean {
-        val manager = appContext.getSystemService(AccessibilityManager::class.java) ?: return false
-        val targetClassName = TouchpadAccessibilityService::class.java.name
-        return runCatching {
-            manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { info ->
-                val serviceInfo = info.resolveInfo.serviceInfo
-                serviceInfo.packageName == appContext.packageName && serviceInfo.name == targetClassName
-            }
-        }.getOrDefault(false)
+        if (TouchpadAccessibilityService.instance != null) return true
+        return isListedInSecureSettings() || isListedInManager()
+    }
+
+    private fun isListedInSecureSettings(): Boolean = runCatching {
+        val enabled = Settings.Secure.getString(
+            appContext.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+        ).orEmpty()
+        if (enabled.isBlank()) return@runCatching false
+        val target = ComponentName(appContext, TouchpadAccessibilityService::class.java)
+        enabled.split(':').any { entry ->
+            val component = ComponentName.unflattenFromString(entry.trim()) ?: return@any false
+            component.packageName == target.packageName &&
+                normalizedClass(component) == normalizedClass(target)
+        }
+    }.getOrDefault(false)
+
+    private fun isListedInManager(): Boolean = runCatching {
+        val manager = appContext.getSystemService(AccessibilityManager::class.java) ?: return@runCatching false
+        val target = ComponentName(appContext, TouchpadAccessibilityService::class.java)
+        manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { info ->
+            val serviceInfo = info.resolveInfo?.serviceInfo ?: return@any false
+            serviceInfo.packageName == target.packageName &&
+                normalizedClass(ComponentName(serviceInfo.packageName, serviceInfo.name)) == normalizedClass(target)
+        }
+    }.getOrDefault(false)
+
+    /** Settings may store a class as ".service.X" or fully qualified; compare the qualified form. */
+    private fun normalizedClass(component: ComponentName): String = component.className.let {
+        if (it.startsWith(".")) component.packageName + it else it
     }
 
     companion object {
