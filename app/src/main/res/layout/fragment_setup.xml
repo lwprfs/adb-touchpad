@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/setup_title"
+            android:textAppearance="@style/TextAppearance.Touchpad.ScreenTitle" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/setup_subtitle"
+            android:textAppearance="@style/TextAppearance.Touchpad.Body" />
+
+        <!-- Progress / completion -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupSummaryCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp">
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/setupProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="5"
+                app:trackCornerRadius="4dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupContinueButton"
+                style="@style/Widget.Touchpad.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/setup_continue_home"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupViewIssuesButton"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/setup_view_issues" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <!-- Step 1: compatibility -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupCompatCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/setup_compat_subtitle"
+            app:cardTitle="@string/setup_compat_title">
+
+            <LinearLayout
+                android:id="@+id/setupCompatRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupNotificationsButton"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/fix_request_notifications"
+                android:visibility="gone" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <!-- Step 2: developer options -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupDevCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/setup_dev_subtitle"
+            app:cardTitle="@string/setup_dev_title">
+
+            <LinearLayout
+                android:id="@+id/setupDevRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/setup_dev_steps"
+                android:textAppearance="@style/TextAppearance.Touchpad.Body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupOpenAboutButton"
+                style="@style/Widget.Touchpad.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/fix_open_about_phone"
+                app:icon="@drawable/ic_ui_open_in_new" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupOpenDevButton"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fix_open_developer_options"
+                app:icon="@drawable/ic_ui_open_in_new" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <!-- Step 3: pairing -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupPairCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/setup_pair_subtitle"
+            app:cardTitle="@string/setup_pair_title">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_pair_steps"
+                android:textAppearance="@style/TextAppearance.Touchpad.Body" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/setupPortLayout"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="@string/setup_pair_port_hint"
+                app:errorEnabled="true">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/setupPortInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionNext"
+                    android:inputType="number"
+                    android:maxLength="5" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/setupCodeLayout"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/setup_pair_code_hint"
+                app:errorEnabled="true">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/setupCodeInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:imeOptions="actionDone"
+                    android:inputType="numberPassword"
+                    android:maxLength="6" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/setupPairProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:indeterminate="true"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupPairButton"
+                style="@style/Widget.Touchpad.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/setup_pair_button" />
+
+            <com.alex.touchpad.ui.components.StatusBadge
+                android:id="@+id/setupPairResultBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/setupPairResultText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textAppearance="@style/TextAppearance.Touchpad.Body"
+                android:visibility="gone" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <!-- Step 4: accessibility -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupA11yCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/setup_a11y_subtitle"
+            app:cardTitle="@string/setup_a11y_title">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/setup_a11y_explain"
+                android:textAppearance="@style/TextAppearance.Touchpad.Body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupOpenA11yButton"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/fix_open_accessibility"
+                app:icon="@drawable/ic_ui_open_in_new" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/setup_a11y_restricted"
+                android:textAppearance="@style/TextAppearance.Touchpad.Caption" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupOpenAppInfoButton"
+                style="@style/Widget.Touchpad.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fix_open_app_info"
+                app:icon="@drawable/ic_ui_open_in_new" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <!-- Step 5: backend -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupBackendCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/setup_backend_subtitle"
+            app:cardTitle="@string/setup_backend_title">
+
+            <LinearLayout
+                android:id="@+id/setupBackendRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/setupBackendProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:indeterminate="true"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupConnectButton"
+                style="@style/Widget.Touchpad.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/setup_connect_button" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupDaemonButton"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/fix_launch_daemon" />
+
+            <TextView
+                android:id="@+id/setupBackendResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="@style/TextAppearance.Touchpad.Body"
+                android:visibility="gone" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/setupHelpButton"
+            style="@style/Widget.Touchpad.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/setup_open_guide" />
+    </LinearLayout>
+</ScrollView>

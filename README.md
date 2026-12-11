@@ -79,30 +79,23 @@ There is currently no production-signed APK release. The `release` build type in
 
 ## First-time setup
 
-1. Open Android **Settings → Developer options**.
-2. Enable **USB debugging** and **Wireless debugging**.
-3. Open **Wireless debugging** and select **Pair device with pairing code**.
-4. Keep the Android pairing dialog open.
-5. Enter its pairing port and six-digit code in ADB Touchpad.
-6. Tap **Pair Wireless Debugging**.
-7. Open Accessibility settings and enable **ADB Touchpad Service**.
-8. Return to the app and tap **Connect Backend + Enable Touch Capture**.
-9. Grant notification permission if you want the foreground-runtime notification.
+Open the **Setup** tab; it walks through every requirement and re-checks the real device state each time the app starts.
 
-A healthy main screen reports:
+1. **Device compatibility** – confirms Android 13+ and an ARM64 CPU.
+2. **Developer options** – enable Developer options, **USB debugging** and **Wireless debugging** (buttons open the matching Android pages).
+3. **ADB pairing** – in **Wireless debugging → Pair device with pairing code**, keep the dialog open, enter its port and six-digit code, then tap **Pair**.
+4. **Accessibility permission** – enable **ADB Touchpad Service** (if the switch is greyed out use **App info → Allow restricted settings**).
+5. **Backend connection** – tap **Connect backend**. Optionally grant notification permission.
 
-- **Wireless debugging paired:** `YES`
-- **Wireless ADB enabled:** `ON`
-- **Shell daemon connected:** `YES`
-- **Accessibility enabled:** `YES`
+When every required step is green, tap **Continue to Home**. If something breaks later, Home shows a warning card; tap it for what is wrong, why it matters and how to fix it.
 
 The app generates a unique ADB authentication key pair in its private storage on first use. If you installed a pre-public build, forget its old entry under **Wireless debugging → Paired devices** (or revoke debugging authorizations), then update and pair once again.
 
 ## Daily use and safe exit
 
-After initial pairing, open the app and tap **Connect Backend + Enable Touch Capture**.
+After initial pairing, open **Home**, choose **Fullscreen Mouse** or **Touchpad**, and tap **Start**.
 
-While capture is active, most screen touches become touchpad input. Before using the touchscreen normally, use a navigation-bar quick control or return to the app and tap **Disconnect Backend + Disable Touch Capture**. If necessary, disable ADB Touchpad from Android Accessibility settings.
+While capture is active, most screen touches become touchpad input. Before using the touchscreen normally, use a navigation-bar quick control or return to the app and tap **Stop Touch Capture** (or **Emergency stop**). If necessary, disable ADB Touchpad from Android Accessibility settings.
 
 Android may forget the pairing after a reboot or after Wireless debugging is toggled. If that happens, repeat the pairing flow with a fresh code.
 

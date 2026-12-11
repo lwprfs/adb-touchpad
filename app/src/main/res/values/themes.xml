@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<resources>
     <style name="Theme.Touchpad" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:statusBarColor" tools:targetApi="l">@android:color/transparent</item>
+        <item name="colorPrimary">@color/tp_primary</item>
+        <item name="colorOnPrimary">@color/tp_on_primary</item>
+        <item name="colorPrimaryContainer">@color/tp_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/tp_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/tp_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/tp_on_primary_container</item>
+        <item name="android:colorBackground">@color/tp_background</item>
+        <item name="colorSurface">@color/tp_background</item>
+        <item name="colorSurfaceContainer">@color/tp_nav_surface</item>
+        <item name="colorSurfaceVariant">@color/tp_card</item>
+        <item name="colorOnSurface">@color/tp_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/tp_text_secondary</item>
+        <item name="colorOutline">@color/tp_outline</item>
+        <item name="colorOutlineVariant">@color/tp_outline</item>
+        <item name="android:windowBackground">@color/tp_background</item>
+        <item name="android:statusBarColor">@color/tp_background</item>
+        <item name="android:navigationBarColor">@color/tp_nav_surface</item>
+        <item name="android:windowLightStatusBar">@bool/tp_light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/tp_light_bars</item>
+        <item name="materialCardViewStyle">@style/Widget.Touchpad.Card</item>
     </style>
 </resources>

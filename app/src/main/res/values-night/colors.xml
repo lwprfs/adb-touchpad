@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tp_primary">#B6C4FF</color>
+    <color name="tp_on_primary">#08227A</color>
+    <color name="tp_primary_container">#243DA0</color>
+    <color name="tp_on_primary_container">#DDE1FF</color>
+    <color name="tp_background">#121318</color>
+    <color name="tp_surface">#1B1B21</color>
+    <color name="tp_card">#1F1F26</color>
+    <color name="tp_nav_surface">#1F1F26</color>
+    <color name="tp_outline">#46464F</color>
+    <color name="tp_text_primary">#E4E1E9</color>
+    <color name="tp_text_secondary">#C7C5D0</color>
+    <color name="tp_scrim_icon_bg">#2D2D35</color>
+
+    <color name="badge_success_bg">#12301F</color>
+    <color name="badge_success_fg">#86E0A8</color>
+    <color name="badge_success_stroke">#1F5A38</color>
+    <color name="badge_warning_bg">#3A2A06</color>
+    <color name="badge_warning_fg">#FFCB66</color>
+    <color name="badge_warning_stroke">#6A4E12</color>
+    <color name="badge_error_bg">#3F1514</color>
+    <color name="badge_error_fg">#FFB4AB</color>
+    <color name="badge_error_stroke">#7A2A27</color>
+    <color name="badge_info_bg">#12264A</color>
+    <color name="badge_info_fg">#A9C7FF</color>
+    <color name="badge_info_stroke">#2D4F8F</color>
+    <color name="badge_neutral_bg">#2A2A31</color>
+    <color name="badge_neutral_fg">#C8C6D0</color>
+    <color name="badge_neutral_stroke">#46464F</color>
+    <color name="badge_active_bg">#0E3A36</color>
+    <color name="badge_active_fg">#7FE0D3</color>
+    <color name="badge_active_stroke">#1F6B63</color>
+    <color name="badge_inactive_bg">#25252B</color>
+    <color name="badge_inactive_fg">#9A98A4</color>
+    <color name="badge_inactive_stroke">#3A3A42</color>
+
+    <color name="tp_danger">#FFB4AB</color>
+    <color name="tp_on_danger">#690005</color>
+</resources>

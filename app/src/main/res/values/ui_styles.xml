@@ -1,36 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="ThemeOverlay.Touchpad.SteelPanel" parent="">
-        <item name="android:textColorPrimary">#10151A</item>
-        <item name="android:textColorSecondary">#1F2831</item>
-        <item name="android:textColorTertiary">#2A333D</item>
-        <item name="android:textColorHint">#414C57</item>
-        <item name="colorOnSurface">#10151A</item>
-        <item name="colorControlNormal">#2F3944</item>
-        <item name="colorControlActivated">#58A8FF</item>
-        <item name="android:textViewStyle">@style/Widget.Touchpad.Steel.TextView</item>
-        <item name="android:editTextStyle">@style/Widget.Touchpad.Steel.EditText</item>
-        <item name="editTextStyle">@style/Widget.Touchpad.Steel.EditText</item>
-        <item name="switchStyle">@style/Widget.Touchpad.Steel.Switch</item>
+    <!-- Cards: filled, rounded, no border, no shadow. -->
+    <style name="Widget.Touchpad.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardBackgroundColor">@color/tp_card</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
     </style>
 
-    <style name="Widget.Touchpad.Steel.TextView" parent="@style/Widget.AppCompat.TextView">
-        <item name="android:textColor">#10151A</item>
+    <style name="Widget.Touchpad.Card.Outlined" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardBackgroundColor">@color/tp_background</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">@color/tp_outline</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 
-    <style name="Widget.Touchpad.Steel.EditText" parent="@style/Widget.AppCompat.EditText">
-        <item name="android:textColor">#10151A</item>
-        <item name="android:textColorHint">#414C57</item>
+    <!-- Typography -->
+    <style name="TextAppearance.Touchpad.ScreenTitle" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Touchpad.CardTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Touchpad.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.Touchpad.BodyStrong" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Touchpad.Caption" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+    <style name="TextAppearance.Touchpad.SectionLabel" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Touchpad.Badge" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">11sp</item>
     </style>
 
-    <style name="Widget.Touchpad.Steel.Switch" parent="@style/Widget.AppCompat.CompoundButton.Switch">
-        <item name="android:textColor">#10151A</item>
-        <item name="thumbTint">@color/switch_thumb_steel</item>
-        <item name="trackTint">@color/switch_track_steel</item>
+    <!-- Buttons -->
+    <style name="Widget.Touchpad.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">28dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">10dp</item>
     </style>
-    <style name="TextAppearance.Touchpad.CategoryTab" parent="TextAppearance.AppCompat.Caption">
-        <item name="android:textSize">10sp</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:maxLines">1</item>
+    <style name="Widget.Touchpad.Button.Danger" parent="Widget.Touchpad.Button.Primary">
+        <item name="backgroundTint">@color/tp_danger</item>
+        <item name="android:textColor">@color/tp_on_danger</item>
+        <item name="iconTint">@color/tp_on_danger</item>
+    </style>
+    <style name="Widget.Touchpad.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">48dp</item>
+    </style>
+    <style name="Widget.Touchpad.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <!-- Icon discs (a vector icon centred in a tinted circle) -->
+    <style name="Widget.Touchpad.IconDisc" parent="">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:padding">10dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:importantForAccessibility">no</item>
     </style>
 </resources>

@@ -8,27 +8,25 @@ What you need:
 - Wireless debugging enabled
 - Accessibility service enabled for this app
 
-First-time pairing:
-1. Open Android Settings -> Developer options.
-2. Turn on USB debugging and Wireless debugging.
-3. Open Wireless debugging.
-4. Tap Pair device with pairing code.
-5. Keep that Android popup open.
-6. In this app, enter the pairing port and the 6-digit pairing code.
-7. Tap Pair Wireless Debugging.
-8. Tap Open Accessibility Settings and enable ADB Touchpad Service.
-9. Return to the app.
-10. Tap Connect Backend + Enable Touch Capture.
+First-time setup (Setup tab):
+1. Check that Device compatibility is green (Android 13+, ARM64).
+2. Open Developer options and turn on USB debugging and Wireless debugging.
+3. Open Wireless debugging and tap Pair device with pairing code. Keep that popup open.
+4. In the Setup tab, enter the pairing port and the 6-digit code, then tap Pair.
+5. Tap Open Accessibility settings and enable ADB Touchpad Service.
+6. Tap Connect backend.
+7. When all steps are green, tap Continue to Home.
 
-Healthy state:
-- Runtime Mode: ARMED or ACTIVE
-- ADB Session: ONLINE
-- Touch Capture: ACTIVE after you enable it
+Healthy state (Home tab):
+- Status: Ready (or Active while capturing)
+- ADB connection: Connected
+- Accessibility service: Enabled
 
 Daily use:
-1. Open the app.
-2. Tap Connect Backend + Enable Touch Capture.
-3. Use the screen like a touchpad.
+1. Open the app (Home tab).
+2. Choose Fullscreen Mouse or Touchpad.
+3. Tap Start. Use the screen like a touchpad.
+4. Tap Stop Touch Capture when finished.
 
 If Android forgets pairing after a reboot or after Wireless debugging changes, pair again with a fresh code.
 
