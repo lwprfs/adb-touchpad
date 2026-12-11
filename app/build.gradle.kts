@@ -1,3 +1,7 @@
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,8 +15,15 @@ android {
         applicationId = "com.alex.touchpad"
         minSdk = 33
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.1.0-alpha.1"
+        // Same scheme as HANiEX: code = UTC yyMMddHH, name = major.minor.patch-source+code
+        val major = 1
+        val minor = 0
+        val patch = 0
+        val source = System.getenv("HA1_VERSION_SOURCE")
+            ?: if (gradle.startParameter.taskNames.any { it.contains("Release") }) "release" else "debug"
+        val code = ZonedDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
+        versionCode = code
+        versionName = "$major.$minor.$patch-$source+$code"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -33,7 +44,6 @@ android {
 
     buildTypes {
         debug {
-            versionNameSuffix = "-debug"
             buildConfigField("boolean", "GLOBAL_DEBUG", "true")
         }
 
@@ -80,6 +90,8 @@ dependencies {
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("io.noties.markwon:core:4.6.2")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
 

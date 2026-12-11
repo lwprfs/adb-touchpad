@@ -5,6 +5,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
+import androidx.fragment.app.commitNow
 import com.alex.touchpad.R
 import com.alex.touchpad.TouchpadApplication
 import com.alex.touchpad.ui.home.HomeFragment
@@ -35,7 +36,8 @@ class MainActivity : AppCompatActivity(), AppNavigator {
 
         bottomNav = findViewById(R.id.bottomNav)
         if (savedInstanceState == null) {
-            supportFragmentManager.commit {
+            // commitNow: applyTab() below must be able to find these fragments to hide them.
+            supportFragmentManager.commitNow {
                 setReorderingAllowed(true)
                 add(R.id.mainContainer, HomeFragment(), TAG_HOME)
                 add(R.id.mainContainer, SetupFragment(), TAG_SETUP)

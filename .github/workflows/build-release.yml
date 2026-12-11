@@ -56,14 +56,14 @@ jobs:
       - name: Prepare APK name
         id: apk
         run: |
-          VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION=$(jq -r '.elements[0].versionName' app/build/outputs/apk/release/output-metadata.json)
           SRC=app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$SRC" ]; then
             echo "::error::$SRC not found (the build was not signed?)"
             ls -R app/build/outputs/apk/release || true
             exit 1
           fi
-          OUT="adb-touchpad-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
+          OUT="touchpad-${VERSION}-build${GITHUB_RUN_NUMBER}.apk"
           cp "$SRC" "$OUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
@@ -85,5 +85,5 @@ jobs:
         run: |
           gh release create "$TAG" "$APK" \
             --target "$GITHUB_SHA" \
-            --title "ADB Touchpad ${TAG}" \
+            --title "Touchpad ${TAG}" \
             --generate-notes

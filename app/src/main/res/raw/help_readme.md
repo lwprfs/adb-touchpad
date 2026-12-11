@@ -1,4 +1,4 @@
-# ADB Touchpad Setup Guide
+# Touchpad Setup Guide
 
 Use this phone as a touchpad for its own mouse cursor.
 
@@ -13,7 +13,7 @@ First-time setup (Setup tab):
 2. Open Developer options and turn on USB debugging and Wireless debugging.
 3. Open Wireless debugging and tap Pair device with pairing code. Keep that popup open.
 4. In the Setup tab, enter the pairing port and the 6-digit code, then tap Pair.
-5. Tap Open Accessibility settings and enable ADB Touchpad Service.
+5. Tap Open Accessibility settings and enable Touchpad Service.
 6. Tap Connect backend.
 7. When all steps are green, tap Continue to Home.
 

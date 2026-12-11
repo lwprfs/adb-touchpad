@@ -1974,9 +1974,8 @@ class OnDeviceAdbCommandExecutor(
     ): ProcessResult = withContext(Dispatchers.IO) {
         runCatching {
             val startedAt = SystemClock.elapsedRealtime()
-            val process = newProcessBuilder(args)
-                .redirectErrorStream(true)
-                .start()
+            val process = ShizukuShell.start(context, newProcessBuilder(args)
+                .redirectErrorStream(true))
             val output = StringBuilder()
             val outputReader = thread(
                 start = true,
@@ -2035,9 +2034,8 @@ class OnDeviceAdbCommandExecutor(
 
     private suspend fun startProcess(args: List<String>): Process? = withContext(Dispatchers.IO) {
         runCatching {
-            newProcessBuilder(args)
-                .redirectErrorStream(true)
-                .start()
+            ShizukuShell.start(context, newProcessBuilder(args)
+                .redirectErrorStream(true))
         }.getOrElse { error ->
             Log.w(TAG, "Failed to start process args=$args", error)
             null

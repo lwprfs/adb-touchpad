@@ -114,9 +114,8 @@ class ShellDaemonAdbProcessManager(private val context: Context) {
     ): ShellDaemonProcessResult = withContext(Dispatchers.IO) {
         runCatching {
             val startedAt = SystemClock.elapsedRealtime()
-            val process = newProcessBuilder(args)
-                .redirectErrorStream(true)
-                .start()
+            val process = ShizukuShell.start(context, newProcessBuilder(args)
+                .redirectErrorStream(true))
             val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
             if (!finished) {
                 runCatching { process.destroy() }

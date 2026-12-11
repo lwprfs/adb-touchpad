@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ADB Touchpad</string>
-    <string name="accessibility_service_label">ADB Touchpad Service</string>
+    <string name="app_name">Touchpad</string>
+    <string name="accessibility_service_label">Touchpad Service</string>
     <string name="accessibility_service_description">Captures full-screen gestures and routes actions over an ADB backend.</string>
 
     <string name="calibrate_cursor_button">Calibrate Cursor Center Mapping</string>
@@ -12,7 +12,7 @@
 
     <string name="foreground_service_channel_name">Touchpad Runtime Service</string>
     <string name="foreground_service_channel_description">Keeps touch-capture runtime alive with an ongoing notification.</string>
-    <string name="foreground_service_notification_title">ADB Touchpad is running</string>
+    <string name="foreground_service_notification_title">Touchpad is running</string>
     <string name="foreground_service_notification_text">Persistent service active to reduce background kills by battery policies.</string>
 
     <string name="help_title">Setup Guide</string>
@@ -139,7 +139,7 @@
     <string name="leave_active_stop">Stop and exit</string>
     <string name="leave_active_keep">Keep running</string>
     <string name="setup_title">Setup</string>
-    <string name="setup_subtitle">Follow these steps once. ADB Touchpad re-checks them every time it starts.</string>
+    <string name="setup_subtitle">Follow these steps once. Touchpad re-checks them every time it starts.</string>
     <string name="setup_progress_title">%1$d of %2$d steps complete</string>
     <string name="setup_progress_text">Complete every required step to unlock Start on Home.</string>
     <string name="setup_in_progress">In progress</string>
@@ -181,7 +181,7 @@
     <string name="setup_error_code_format">The pairing code is exactly 6 digits</string>
     <string name="setup_a11y_title">Accessibility permission</string>
     <string name="setup_a11y_subtitle">Required to capture and inject touch input</string>
-    <string name="setup_a11y_explain">ADB Touchpad uses an accessibility service to draw the touch surface over other apps and to read screen gestures. It does not read or store the content of your screen.</string>
+    <string name="setup_a11y_explain">Touchpad uses an accessibility service to draw the touch surface over other apps and to read screen gestures. It does not read or store the content of your screen.</string>
     <string name="setup_a11y_restricted">If the switch is greyed out, open App info, tap the three-dot menu and choose Allow restricted settings, then return to Accessibility.</string>
     <string name="setup_backend_title">Backend connection</string>
     <string name="setup_backend_subtitle">Wireless ADB, local backend and shell daemon</string>
@@ -214,7 +214,7 @@
     <string name="diag_recheck_hint">After changing this in Android settings, come back here; the status refreshes automatically, or tap Re-check.</string>
     <string name="issue_api_title">Unsupported Android version</string>
     <string name="issue_api_problem">This phone runs an Android version older than API 33.</string>
-    <string name="issue_api_why">ADB Touchpad relies on wireless debugging and accessibility features that need Android 13 or newer.</string>
+    <string name="issue_api_why">Touchpad relies on wireless debugging and accessibility features that need Android 13 or newer.</string>
     <string name="issue_api_fix">There is no workaround on this device. Use a phone with Android 13 or newer.</string>
     <string name="issue_abi_title">Unsupported processor</string>
     <string name="issue_abi_problem">This phone does not have an ARM64 (arm64-v8a) CPU.</string>
@@ -229,17 +229,17 @@
     <string name="issue_wireless_why">Without it the app cannot create the local ADB connection used to inject input.</string>
     <string name="issue_wireless_fix">Open Developer options, turn on Wireless debugging and allow it on your Wi-Fi network. It may switch off after a reboot or when Wi-Fi changes.</string>
     <string name="issue_pairing_title">ADB pairing is missing</string>
-    <string name="issue_pairing_problem">This phone has not been paired with ADB Touchpad yet (or Android forgot the pairing).</string>
+    <string name="issue_pairing_problem">This phone has not been paired with Touchpad yet (or Android forgot the pairing).</string>
     <string name="issue_pairing_why">Android only accepts the connection after a one-time pairing.</string>
     <string name="issue_pairing_fix">Go to Setup > ADB pairing. In Developer options > Wireless debugging choose Pair device with pairing code, then enter the port and 6-digit code.</string>
     <string name="issue_a11y_title">Accessibility service is disabled</string>
-    <string name="issue_a11y_problem">The ADB Touchpad accessibility service is turned off.</string>
+    <string name="issue_a11y_problem">The Touchpad accessibility service is turned off.</string>
     <string name="issue_a11y_why">It draws the touch surface and receives gestures; touch capture cannot start without it.</string>
-    <string name="issue_a11y_fix">Open Accessibility settings, find ADB Touchpad under Installed apps and turn it on. If the switch is greyed out, open App info, tap the three-dot menu, choose Allow restricted settings and try again.</string>
+    <string name="issue_a11y_fix">Open Accessibility settings, find Touchpad under Installed apps and turn it on. If the switch is greyed out, open App info, tap the three-dot menu, choose Allow restricted settings and try again.</string>
     <string name="issue_a11y_idle_title">Accessibility service is not running</string>
     <string name="issue_a11y_idle_problem">The service is enabled in Android but is not running.</string>
     <string name="issue_a11y_idle_why">Android may have stopped it, so touch capture cannot start.</string>
-    <string name="issue_a11y_idle_fix">Open Accessibility settings, switch ADB Touchpad off and on again, then check the status here.</string>
+    <string name="issue_a11y_idle_fix">Open Accessibility settings, switch Touchpad off and on again, then check the status here.</string>
     <string name="issue_backend_title">Local backend is not running</string>
     <string name="issue_backend_problem">The in-app backend server failed to start.</string>
     <string name="issue_backend_why">The app talks to Android through this local server.</string>
@@ -259,7 +259,7 @@
     <string name="issue_notif_title">Notifications are blocked</string>
     <string name="issue_notif_problem">Notification permission was not granted.</string>
     <string name="issue_notif_why">The background service uses a status notification so Android keeps it alive.</string>
-    <string name="issue_notif_fix">Tap Allow notifications, or enable notifications for ADB Touchpad in Android settings.</string>
+    <string name="issue_notif_fix">Tap Allow notifications, or enable notifications for Touchpad in Android settings.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Choose a category to adjust. Changes apply immediately.</string>
     <string name="cat_mouse_title">Mouse &amp; pointer</string>
@@ -307,7 +307,7 @@
     <string name="calibration_rotate_portrait">Rotate the phone to portrait to calibrate this orientation.</string>
     <string name="import_config_title">Import settings</string>
     <string name="import_config_read_failed">Could not read that file.</string>
-    <string name="import_config_nothing">That file does not contain any ADB Touchpad settings.</string>
+    <string name="import_config_nothing">That file does not contain any Touchpad settings.</string>
     <string name="import_config_summary">Applied %1$d, rejected %2$d invalid, skipped %3$d unknown.</string>
     <string name="import_config_rejected">Rejected (invalid values):\n%1$s</string>
     <plurals name="home_warning_title">
@@ -322,4 +322,12 @@
         <item quantity="one">%d setting</item>
         <item quantity="other">%d settings</item>
     </plurals>
+    <string name="shizuku_switch">Use Shizuku instead of ADB</string>
+    <string name="shizuku_not_running">Shizuku is not running. Install and start it, then switch this off and on.</string>
+    <string name="shizuku_granted">Shizuku permission granted</string>
+    <string name="shizuku_denied">Shizuku permission denied</string>
+    <string name="issue_shizuku_title">Shizuku not ready</string>
+    <string name="issue_shizuku_problem">Shizuku is not running or has not granted permission.</string>
+    <string name="issue_shizuku_why">Shell access is needed to create the virtual mouse.</string>
+    <string name="issue_shizuku_fix">Start the Shizuku app, then switch Use Shizuku off and on in Settings.</string>
 </resources>

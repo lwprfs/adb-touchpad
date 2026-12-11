@@ -552,7 +552,7 @@ object SettingsCatalog {
                         },
                     ),
                     ActionSetting(
-                        "Battery optimization", "Set ADB Touchpad to \"Unrestricted\" so Android does not stop it in the background.", "Open",
+                        "Battery optimization", "Set Touchpad to \"Unrestricted\" so Android does not stop it in the background.", "Open",
                         badge = BadgeKind.RECOMMENDED,
                         onClick = { ctx ->
                             openSettings(
@@ -563,7 +563,7 @@ object SettingsCatalog {
                         },
                     ),
                     ActionSetting(
-                        "Accessibility settings", "Enable or disable the ADB Touchpad service.", "Open",
+                        "Accessibility settings", "Enable or disable the Touchpad service.", "Open",
                         onClick = { ctx -> openSettings(ctx.fragment, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     ),
                     ActionSetting(

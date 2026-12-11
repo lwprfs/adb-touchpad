@@ -53,6 +53,7 @@ enum class IssueFix(@StringRes val labelRes: Int) {
 enum class IssueId {
     UNSUPPORTED_API,
     UNSUPPORTED_ABI,
+    SHIZUKU_NOT_READY,
     DEVELOPER_OPTIONS_OFF,
     WIRELESS_DEBUGGING_OFF,
     NOT_PAIRED,
@@ -106,6 +107,8 @@ data class SystemStatus(
     val captureRequested: Boolean,
     val autoConnectEnabled: Boolean,
     val windowMode: Boolean,
+    val shizukuMode: Boolean = false,
+    val shizukuReady: Boolean = false,
 ) {
     /** A live ADB session proves pairing, so it wins over the periodic pairing probe. */
     val effectivePaired: Boolean? get() = if (adbConnected) true else paired
@@ -158,8 +161,16 @@ data class SystemStatus(
             )
         }
 
+        if (shizukuMode && !shizukuReady) {
+            list += SetupIssue(
+                IssueId.SHIZUKU_NOT_READY, IssueSeverity.ERROR,
+                R.string.issue_shizuku_title, R.string.issue_shizuku_problem, R.string.issue_shizuku_why, R.string.issue_shizuku_fix,
+                fixes = emptyList(), blocksStart = true, needsRecheck = true,
+            )
+        }
+
         // A live ADB session proves wireless debugging works, so these only matter while disconnected.
-        if (!adbConnected && !wirelessDebuggingEnabled) {
+        if (!shizukuMode && !adbConnected && !wirelessDebuggingEnabled) {
             if (!developerOptionsEnabled) {
                 list += SetupIssue(
                     IssueId.DEVELOPER_OPTIONS_OFF, IssueSeverity.ERROR,
@@ -177,7 +188,7 @@ data class SystemStatus(
             }
         }
 
-        if (!adbConnected && effectivePaired == false && wirelessDebuggingEnabled) {
+        if (!shizukuMode && !adbConnected && effectivePaired == false && wirelessDebuggingEnabled) {
             list += SetupIssue(
                 IssueId.NOT_PAIRED, IssueSeverity.ERROR,
                 R.string.issue_pairing_title, R.string.issue_pairing_problem, R.string.issue_pairing_why, R.string.issue_pairing_fix,

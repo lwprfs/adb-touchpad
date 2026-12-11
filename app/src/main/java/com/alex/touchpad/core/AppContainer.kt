@@ -20,6 +20,7 @@ import com.alex.touchpad.backend.DaemonRuntimeBridge
 import com.alex.touchpad.backend.OnDeviceAdbCommandExecutor
 import com.alex.touchpad.backend.ShellDaemonBootstrapper
 import com.alex.touchpad.backend.ShellDaemonRuntimeClient
+import com.alex.touchpad.backend.ShizukuShell
 import com.alex.touchpad.backend.WireCommand
 import com.alex.touchpad.backend.WireCommandExecutor
 import com.alex.touchpad.input.ActionRouter
@@ -287,7 +288,7 @@ class AppContainer(context: Context) {
                 Log.w(TAG, "Ignoring stale shell daemon ping reply=$existingPing")
             }
             if (!_wirelessAdbEnabled.value) {
-                return@withLock "Wireless ADB is OFF in Android settings"
+                return@withLock "Shell access is off: enable Wireless debugging, or start Shizuku and grant permission"
             }
             val result = shellDaemonBootstrapper.launchDaemon(token = shellDaemonToken)
             _shellDaemonActive.value = result.success
@@ -592,6 +593,7 @@ class AppContainer(context: Context) {
     }
 
     private fun readWirelessAdbEnabled(): Boolean {
+        if (ShizukuShell.isEnabled(appContext)) return ShizukuShell.isReady()
         return runCatching {
             Settings.Global.getInt(appContext.contentResolver, "adb_wifi_enabled", 0) == 1
         }.getOrDefault(false)

@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
+import com.alex.touchpad.backend.ShizukuShell
 import com.alex.touchpad.core.AppContainer
 import com.alex.touchpad.service.TouchpadAccessibilityService
 import kotlinx.coroutines.delay
@@ -57,6 +58,8 @@ class SystemStatusMonitor(
             captureRequested = container.overlayDesired.value || container.overlayAttached.value,
             autoConnectEnabled = container.autoConnectEnabled.value,
             windowMode = container.settingsRepository.touchpadWindowModeEnabled.value,
+            shizukuMode = ShizukuShell.isEnabled(appContext),
+            shizukuReady = ShizukuShell.isReady(),
         )
     }
 
