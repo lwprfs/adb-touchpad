@@ -5,109 +5,99 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
+import android.widget.ImageView
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.alex.touchpad.BuildConfig
 import com.alex.touchpad.R
-import com.alex.touchpad.backend.ShizukuShell
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import rikka.shizuku.Shizuku
 import java.io.File
 
-/** Update page: check, download, install, and the channel / installer / interval choices. */
+/**
+ * Update screen: check, download and install. Channel, installer and interval are chosen in
+ * Settings › App updates; this page only shows them.
+ */
 class UpdateActivity : AppCompatActivity() {
     private lateinit var prefs: UpdatePrefs
-    private lateinit var status: TextView
+    private lateinit var icon: ImageView
+    private lateinit var headline: TextView
+    private lateinit var detail: TextView
     private lateinit var progress: LinearProgressIndicator
     private lateinit var checkButton: MaterialButton
     private lateinit var installButton: MaterialButton
+    private lateinit var notesLabel: View
+    private lateinit var notesCard: MaterialCardView
+    private lateinit var notes: TextView
+    private lateinit var sourceSummary: TextView
     private var available: UpdateInfo? = null
     private var downloaded: File? = null
     private var job: Job? = null
 
+    private enum class Tone(@DrawableRes val background: Int, val tint: Int) {
+        INFO(R.drawable.bg_icon_circle_info, R.color.badge_info_fg),
+        SUCCESS(R.drawable.bg_icon_circle_success, R.color.badge_success_fg),
+        WARNING(R.drawable.bg_icon_circle_warning, R.color.badge_warning_fg),
+        ERROR(R.drawable.bg_icon_circle_error, R.color.badge_error_fg),
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_update)
         prefs = UpdatePrefs(this)
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-        }
-
-        fun text(value: String, style: Int = R.style.TextAppearance_Touchpad_Body) = TextView(this).apply {
-            text = value
-            setTextAppearance(style)
-            setPadding(0, pad / 2, 0, 0)
-            column.addView(this)
-        }
-
-        fun button(label: Int, onClick: () -> Unit) = MaterialButton(this).apply {
-            setText(label)
-            setOnClickListener { onClick() }
-            column.addView(this, LinearLayout.LayoutParams(-1, -2))
-        }
-
-        text(getString(R.string.update_title), R.style.TextAppearance_Touchpad_ScreenTitle)
-        text(getString(R.string.update_current, BuildConfig.VERSION_NAME))
-        status = text("")
-        progress = LinearProgressIndicator(this).apply {
-            isVisible = false
-            max = 100
-            column.addView(this, LinearLayout.LayoutParams(-1, -2))
-        }
-        checkButton = button(R.string.update_check) { check() }
-        installButton = button(R.string.update_download) { downloadAndInstall() }
-        installButton.isVisible = false
-
-        fun <T> choices(title: Int, values: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
-            text(getString(title), R.style.TextAppearance_Touchpad_BodyStrong)
-            val group = RadioGroup(this)
-            values.forEach { value ->
-                group.addView(RadioButton(this).apply {
-                    id = View.generateViewId()
-                    text = label(value)
-                    isChecked = value == selected
-                    setOnClickListener { onPick(value) }
-                })
-            }
-            column.addView(group)
-        }
-
-        choices(R.string.update_channel, UpdateChannel.values().toList(), prefs.channel, { it.label }) {
-            if (job?.isActive != true) {
-                prefs.channel = it
-                check()
-            } else {
-                recreate()
-            }
-        }
-        choices(R.string.update_installer, UpdateInstallerType.values().toList(), prefs.installer, { it.label }) {
-            prefs.installer = it
-            if (it == UpdateInstallerType.SHIZUKU && !ShizukuShell.isReady()) {
-                if (ShizukuShell.isRunning()) {
-                    runCatching { Shizuku.requestPermission(4202) }
-                } else {
-                    status.setText(R.string.shizuku_not_running)
-                }
-            }
-        }
-        choices(R.string.update_interval, CheckInterval.values().toList(), prefs.interval, { it.label }) {
-            prefs.interval = it
-        }
-        setContentView(ScrollView(this).apply { addView(column) })
+        icon = findViewById(R.id.updateIcon)
+        headline = findViewById(R.id.updateHeadline)
+        detail = findViewById(R.id.updateDetail)
+        progress = findViewById(R.id.updateProgress)
+        checkButton = findViewById(R.id.updateCheckButton)
+        installButton = findViewById(R.id.updateInstallButton)
+        notesLabel = findViewById(R.id.updateNotesLabel)
+        notesCard = findViewById(R.id.updateNotesCard)
+        notes = findViewById(R.id.updateNotes)
+        sourceSummary = findViewById(R.id.updateSourceSummary)
+        findViewById<View>(R.id.updateBackButton).setOnClickListener { finish() }
+        checkButton.setOnClickListener { check() }
+        installButton.setOnClickListener { downloadAndInstall() }
         check()
     }
+
+    override fun onResume() {
+        super.onResume()
+        // The user may have changed channel/installer in Settings while this page was in the background.
+        sourceSummary.text = getString(
+            R.string.update_source_summary,
+            prefs.channel.label,
+            prefs.installer.label,
+            prefs.interval.label,
+        )
+    }
+
+    private fun show(tone: Tone, @DrawableRes iconRes: Int, title: String, body: String?) {
+        icon.setBackgroundResource(tone.background)
+        icon.setImageResource(iconRes)
+        icon.imageTintList = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, tone.tint))
+        headline.text = title
+        detail.text = body
+        detail.isVisible = !body.isNullOrEmpty()
+    }
+
+    private fun showNotes(text: String?) {
+        val visible = !text.isNullOrBlank()
+        notes.text = text
+        notesLabel.isVisible = visible
+        notesCard.isVisible = visible
+    }
+
+    private fun installed() = getString(R.string.update_current, BuildConfig.VERSION_NAME)
 
     private fun launchTask(block: suspend () -> Unit) {
         job?.cancel()
@@ -119,7 +109,12 @@ class UpdateActivity : AppCompatActivity() {
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {
-                status.text = getString(R.string.update_failed, error.message ?: error.javaClass.simpleName)
+                show(
+                    Tone.ERROR, R.drawable.ic_ui_error,
+                    getString(R.string.update_failed, error.message ?: error.javaClass.simpleName),
+                    installed(),
+                )
+                checkButton.setText(R.string.update_retry)
             }
             progress.isVisible = false
             checkButton.isEnabled = true
@@ -131,15 +126,18 @@ class UpdateActivity : AppCompatActivity() {
         available = null
         downloaded = null
         installButton.isVisible = false
-        status.setText(R.string.update_checking)
+        showNotes(null)
+        checkButton.setText(R.string.update_check)
+        show(Tone.INFO, R.drawable.ic_ui_refresh, getString(R.string.update_checking), installed())
         val info = AppUpdater.check(prefs.channel)
         prefs.lastCheck = System.currentTimeMillis()
         if (info.isNewer) {
             available = info
             installButton.isVisible = true
-            status.text = getString(R.string.update_available, info.versionName) + "\n\n" + info.notes
+            show(Tone.WARNING, R.drawable.ic_ui_info, getString(R.string.update_available, info.versionName), installed())
+            showNotes(info.notes)
         } else {
-            status.setText(R.string.update_latest)
+            show(Tone.SUCCESS, R.drawable.ic_ui_check_circle, getString(R.string.update_latest), installed())
         }
     }
 
@@ -147,10 +145,11 @@ class UpdateActivity : AppCompatActivity() {
         val info = available ?: return@launchTask
         val apk = downloaded?.takeIf { it.exists() } ?: kotlin.run {
             progress.isVisible = true
-            status.text = getString(R.string.update_downloading, info.versionName)
+            progress.setProgressCompat(0, false)
+            show(Tone.INFO, R.drawable.ic_ui_refresh, getString(R.string.update_downloading, info.versionName), installed())
             AppUpdater.download(this, info) { progress.setProgressCompat(it, true) }
         }.also { downloaded = it }
-        status.setText(R.string.update_installing)
+        show(Tone.INFO, R.drawable.ic_ui_refresh, getString(R.string.update_installing), installed())
         if (prefs.installer == UpdateInstallerType.SHIZUKU) {
             AppUpdater.installWithShizuku(apk)
         } else {
@@ -160,7 +159,7 @@ class UpdateActivity : AppCompatActivity() {
 
     private fun installWithSystem(apk: File) {
         if (!packageManager.canRequestPackageInstalls()) {
-            status.setText(R.string.update_allow_install)
+            show(Tone.WARNING, R.drawable.ic_ui_warning, getString(R.string.update_allow_install), installed())
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }

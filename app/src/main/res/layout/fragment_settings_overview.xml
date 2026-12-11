@@ -22,25 +22,6 @@
         android:text="@string/settings_subtitle"
         android:textAppearance="@style/TextAppearance.Touchpad.Body" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/customizeTouchpadButton"
-        style="@style/Widget.Touchpad.Button.Tonal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="16dp"
-        android:text="@string/customize_touchpad" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/appUpdatesButton"
-        style="@style/Widget.Touchpad.Button.Tonal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:text="@string/update_title" />
-
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/settingsCategoryList"
         android:layout_width="match_parent"

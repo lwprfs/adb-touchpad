@@ -1,5 +1,6 @@
 package com.alex.touchpad.ui.settings
 
+import android.content.Context
 import androidx.fragment.app.Fragment
 import com.alex.touchpad.core.AppContainer
 import com.alex.touchpad.settings.SettingsRepository
@@ -128,4 +129,21 @@ class EdgeZonesSetting(override val requires: Requirement? = null) : SettingItem
     override val title: String = "Edge strip sizes"
     override val description: String =
         "Drag the edges to choose how much of each screen side keeps normal touch in Fullscreen Mouse mode."
+}
+
+/** Dropdown for values that live outside SettingsRepository (e.g. update preferences). */
+class PrefDropdownSetting(
+    override val title: String,
+    override val description: String?,
+    val options: List<String>,
+    val current: (Context) -> Int,
+    val onSelect: (Context, Int) -> Unit,
+) : SettingItem()
+
+/** Inline editor for the floating touchpad's button bar: visibility and order of every button. */
+class NavLayoutSetting(override val requires: Requirement? = null) : SettingItem() {
+    override val title: String = "Button layout"
+    override val description: String =
+        "Choose which buttons appear under the floating pad and reorder them with the arrows."
+    override val countsAsSetting: Boolean get() = true
 }

@@ -280,6 +280,8 @@
     <string name="cat_system_desc">Startup, background service and Android integration</string>
     <string name="cat_advanced_title">Advanced</string>
     <string name="cat_advanced_desc">Backend, shell daemon, diagnostics and low-level tuning</string>
+    <string name="cat_updates_title">App updates</string>
+    <string name="cat_updates_desc">Check for new versions, channel and installer</string>
     <string name="cat_configuration_title">Configuration</string>
     <string name="cat_configuration_desc">Export, import, reset and app information</string>
     <string name="setting_error_empty">Enter a value</string>
@@ -341,6 +343,10 @@
     <string name="shizuku_open">Open Shizuku</string>
     <string name="shizuku_get">Get Shizuku</string>
     <string name="customize_touchpad">Customize touchpad</string>
+    <string name="customize_buttons_title">Button layout</string>
+    <string name="customize_buttons_desc">Choose which buttons appear under the floating pad and reorder them with the arrows.</string>
+    <string name="customize_move_up">Move %1$s up</string>
+    <string name="customize_move_down">Move %1$s down</string>
     <string name="customize_vanish">Hide touchpad while swiping on it</string>
     <string name="pad_lock_description">Lock or unlock screen touch</string>
     <string name="update_title">App updates</string>
@@ -357,5 +363,10 @@
     <string name="update_channel">Update channel</string>
     <string name="update_installer">Installer</string>
     <string name="update_interval">Check interval</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_source_summary">Channel: %1$s\nInstaller: %2$s\nChecks: %3$s</string>
+    <string name="update_source_hint">Change these in Settings › App updates.</string>
+    <string name="update_source_title">Update source</string>
+    <string name="update_retry">Try again</string>
     <string name="update_view">View</string>
 </resources>

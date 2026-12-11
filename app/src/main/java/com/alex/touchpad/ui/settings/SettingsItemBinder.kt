@@ -8,6 +8,8 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.CompoundButton
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -21,6 +23,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import android.text.InputType
 import com.alex.touchpad.R
+import com.alex.touchpad.service.NavCategory
+import com.alex.touchpad.service.NavLayout
 import com.alex.touchpad.ui.CalibrationRunner
 import com.alex.touchpad.ui.components.StatusBadge
 import com.google.android.material.button.MaterialButton
@@ -90,6 +94,8 @@ class SettingsItemBinder(
             is InfoSetting -> bindInfo(parent, item)
             is CalibrationSetting -> bindCalibration(parent, item)
             is EdgeZonesSetting -> bindEdgeZones(parent, item)
+            is PrefDropdownSetting -> bindPrefDropdown(parent, item)
+            is NavLayoutSetting -> bindNavLayout(parent, item)
         }
         bindCommon(view, item)
         return view
@@ -319,6 +325,86 @@ class SettingsItemBinder(
         val editor = EdgeZonesEditorView(context)
         host.addView(editor, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         editor.bind(repo, CoroutineScope(jobParent + Dispatchers.Main.immediate))
+        return view
+    }
+
+    // ---- Preference dropdown (non-repository values) ---------------------------------------------
+
+    private fun bindPrefDropdown(parent: ViewGroup, item: PrefDropdownSetting): View {
+        val view = inflater.inflate(R.layout.view_setting_dropdown, parent, false)
+        val dropdown = view.findViewById<MaterialAutoCompleteTextView>(R.id.settingDropdown)
+        dropdown.setAdapter(ArrayAdapter(context, android.R.layout.simple_list_item_1, item.options))
+        dropdown.contentDescription = item.title
+        dropdown.setText(item.options.getOrNull(item.current(context)).orEmpty(), false)
+        dropdown.setOnItemClickListener { _, _, position, _ -> item.onSelect(context, position) }
+        return view
+    }
+
+    // ---- Touchpad button layout -----------------------------------------------------------------
+
+    private fun bindNavLayout(parent: ViewGroup, item: NavLayoutSetting): View {
+        val view = inflater.inflate(R.layout.view_setting_custom, parent, false)
+        val host = view.findViewById<FrameLayout>(R.id.settingCustomHost)
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        host.addView(list, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+
+        fun fill() {
+            list.removeAllViews()
+            val vanishRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = dp(52)
+            }
+            val vanishLabel = TextView(context).apply {
+                setText(R.string.customize_vanish)
+                setTextAppearance(R.style.TextAppearance_Touchpad_BodyStrong)
+            }
+            val vanishSwitch = MaterialSwitch(context).apply {
+                contentDescription = context.getString(R.string.customize_vanish)
+                isChecked = NavLayout.vanishEnabled(context)
+                setOnCheckedChangeListener { _, checked -> NavLayout.setVanishEnabled(context, checked) }
+            }
+            vanishRow.addView(vanishLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            vanishRow.addView(vanishSwitch)
+            vanishRow.setOnClickListener { vanishSwitch.toggle() }
+            list.addView(vanishRow)
+            NavCategory.values().forEach { category ->
+                list.addView(
+                    TextView(context).apply {
+                        setText(category.labelRes)
+                        setTextAppearance(R.style.TextAppearance_Touchpad_SectionLabel)
+                        setPadding(0, dp(12), 0, dp(4))
+                    },
+                )
+                val actions = NavLayout.ordered(context, category)
+                actions.forEachIndexed { index, action ->
+                    val row = inflater.inflate(R.layout.item_nav_action_row, list, false)
+                    val label = context.getString(action.labelRes)
+                    row.findViewById<ImageView>(R.id.navIcon).setImageResource(action.iconRes)
+                    row.findViewById<TextView>(R.id.navLabel).text = label
+                    row.findViewById<MaterialSwitch>(R.id.navSwitch).apply {
+                        contentDescription = label
+                        isChecked = NavLayout.isShown(context, action)
+                        setOnCheckedChangeListener { _, checked -> NavLayout.setShown(context, action, checked) }
+                    }
+                    fun arrow(id: Int, offset: Int, enabled: Boolean, description: Int) {
+                        row.findViewById<ImageButton>(id).apply {
+                            isEnabled = enabled
+                            alpha = if (enabled) 1f else 0.3f
+                            contentDescription = context.getString(description, label)
+                            setOnClickListener {
+                                NavLayout.move(context, action, offset)
+                                fill()
+                            }
+                        }
+                    }
+                    arrow(R.id.navUp, -1, index > 0, R.string.customize_move_up)
+                    arrow(R.id.navDown, 1, index < actions.lastIndex, R.string.customize_move_down)
+                    list.addView(row)
+                }
+            }
+        }
+        fill()
         return view
     }
 }

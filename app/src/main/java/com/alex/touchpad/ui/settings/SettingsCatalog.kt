@@ -9,12 +9,20 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import com.alex.touchpad.BuildConfig
 import com.alex.touchpad.R
 import com.alex.touchpad.settings.SettingsRepository
 import com.alex.touchpad.settings.SwipeAction
 import com.alex.touchpad.ui.HelpActivity
 import com.alex.touchpad.ui.components.BadgeKind
+import com.alex.touchpad.backend.ShizukuShell
 import com.alex.touchpad.ui.status.RuntimeActions
+import com.alex.touchpad.update.CheckInterval
+import com.alex.touchpad.update.UpdateActivity
+import com.alex.touchpad.update.UpdateChannel
+import com.alex.touchpad.update.UpdateInstallerType
+import com.alex.touchpad.update.UpdatePrefs
+import rikka.shizuku.Shizuku
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
@@ -33,6 +41,7 @@ object SettingsCatalog {
     const val NAVIGATION = "navigation"
     const val HAPTICS = "haptics"
     const val SYSTEM = "system"
+    const val UPDATES = "updates"
     const val ADVANCED = "advanced"
     const val CONFIGURATION = "configuration"
 
@@ -58,6 +67,11 @@ object SettingsCatalog {
     private val needsEdgeScroll = Requirement({ it.oneFingerEdgeScrollEnabled }, "Requires \"One-finger edge scrolling\" (Gestures).")
     private val needsNavBar = Requirement({ it.navBarEnabled }, "Requires \"Show navigation bar\".")
     private val needsKeepEdges = Requirement({ it.keepEdgesEnabled }, "Requires \"Keep normal touch on screen edges\".")
+    private val needsNavBarSoft = Requirement(
+        flow = { it.navBarEnabled },
+        message = "Buttons only appear while \"Show navigation bar\" is on.",
+        blocking = false,
+    )
     private val needsQuickToggle = Requirement({ it.quickToggleOverlayEnabled }, "Requires \"Corner overlay toggle\".")
 
     // ---- Small builders -----------------------------------------------------------------------
@@ -145,6 +159,7 @@ object SettingsCatalog {
         navigationCategory(),
         hapticsCategory(),
         systemCategory(),
+        updatesCategory(),
         advancedCategory(),
         configurationCategory(),
     )
@@ -463,6 +478,12 @@ object SettingsCatalog {
                 ),
             ),
             SettingsSection(
+                "Customize touchpad", "Applies to the floating pad in Touchpad mode. Changes apply immediately.",
+                listOf(
+                    NavLayoutSetting(needsNavBarSoft),
+                ),
+            ),
+            SettingsSection(
                 "Fullscreen mouse", null,
                 listOf(
                     sw(
@@ -569,6 +590,55 @@ object SettingsCatalog {
                     ActionSetting(
                         "App info", "Permissions, storage and restricted-settings access.", "Open",
                         onClick = { ctx -> openSettings(ctx.fragment, appDetails(ctx.fragment)) },
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private fun updatesCategory() = SettingsCategory(
+        UPDATES, R.string.cat_updates_title, R.string.cat_updates_desc, R.drawable.ic_ui_refresh,
+        listOf(
+            SettingsSection(
+                "Status", null,
+                listOf(
+                    InfoSetting("Installed version", value = { BuildConfig.VERSION_NAME }),
+                    ActionSetting(
+                        "Check for updates", "See whether a newer version is available and install it.", "Check",
+                        onClick = { ctx -> ctx.fragment.startActivity(Intent(ctx.fragment.requireContext(), UpdateActivity::class.java)) },
+                    ),
+                ),
+            ),
+            SettingsSection(
+                "Update source", "Where updates come from and how they are installed.",
+                listOf(
+                    PrefDropdownSetting(
+                        "Update channel", "Stable releases are tested; CI builds follow every push.",
+                        options = UpdateChannel.values().map { it.label },
+                        current = { UpdatePrefs(it).channel.ordinal },
+                        onSelect = { c, i -> UpdatePrefs(c).channel = UpdateChannel.values()[i.coerceIn(0, UpdateChannel.values().size - 1)] },
+                    ),
+                    PrefDropdownSetting(
+                        "Installer", "Shizuku installs without the system prompt.",
+                        options = UpdateInstallerType.values().map { it.label },
+                        current = { UpdatePrefs(it).installer.ordinal },
+                        onSelect = { c, i ->
+                            val type = UpdateInstallerType.values()[i.coerceIn(0, UpdateInstallerType.values().size - 1)]
+                            UpdatePrefs(c).installer = type
+                            if (type == UpdateInstallerType.SHIZUKU && !ShizukuShell.isReady()) {
+                                if (ShizukuShell.isRunning()) {
+                                    runCatching { Shizuku.requestPermission(4202) }
+                                } else {
+                                    Toast.makeText(c, R.string.shizuku_not_running, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                    ),
+                    PrefDropdownSetting(
+                        "Check interval", "How often the app looks for updates when it opens.",
+                        options = CheckInterval.values().map { it.label },
+                        current = { UpdatePrefs(it).interval.ordinal },
+                        onSelect = { c, i -> UpdatePrefs(c).interval = CheckInterval.values()[i.coerceIn(0, CheckInterval.values().size - 1)] },
                     ),
                 ),
             ),
