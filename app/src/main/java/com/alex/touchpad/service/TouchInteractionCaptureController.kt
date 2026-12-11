@@ -21,6 +21,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import kotlinx.coroutines.channels.Channel
 import android.widget.OverScroller
 import com.alex.touchpad.backend.EdgeHighlightState
 import com.alex.touchpad.backend.CursorGroundTruth
@@ -118,6 +119,34 @@ class TouchInteractionCaptureController(
     @Volatile
     private var imeBoundsInScreen: Rect? = null
 
+    /** Keeps touchpad-mode actions in order while the overlay steps aside for the mouse. */
+    private val mouseQueue = Channel<InputAction>(Channel.UNLIMITED)
+
+    init {
+        CoroutineScope(Dispatchers.Main.immediate).launch {
+            for (action in mouseQueue) {
+                val landsOnScreen = action is InputAction.ButtonDown ||
+                    action is InputAction.Click ||
+                    (action is InputAction.ScrollBy && (action.dx != 0 || action.dy != 0))
+                if (landsOnScreen && windowController?.openPassThrough() == true) {
+                    delay(PASS_THROUGH_SETTLE_MS)
+                }
+                actionRouter.route(action)
+            }
+        }
+    }
+
+    private fun send(action: InputAction) {
+        val latched = when (action) {
+            is InputAction.Click -> windowController?.isLatched(action.button) == true
+            is InputAction.ButtonUp -> windowController?.isLatched(action.button) == true
+            else -> false
+        }
+        // A pad tap must not release a button the user has locked down.
+        if (latched) return
+        if (windowModeActive) mouseQueue.trySend(action) else actionRouter.route(action)
+    }
+
     private val callback = object : TouchInteractionController.Callback {
         override fun onMotionEvent(event: MotionEvent) {
             if (!enabled || windowModeActive) {
@@ -149,7 +178,7 @@ class TouchInteractionCaptureController(
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             resetTouchDeltaResiduals()
-            actionRouter.route(InputAction.TouchContact(active = true))
+            send(InputAction.TouchContact(active = true))
         }
         val previousFingerX = lastFingerX
         val previousFingerY = lastFingerY
@@ -171,14 +200,14 @@ class TouchInteractionCaptureController(
                 rawDy = lastFingerY - previousFingerY,
             )
             if (touchDelta != null) {
-                actionRouter.route(touchDelta)
+                send(touchDelta)
             }
         } else if (event.pointerCount != 1 || event.actionMasked != MotionEvent.ACTION_MOVE) {
             resetTouchDeltaResiduals()
         }
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
             resetTouchDeltaResiduals()
-            actionRouter.route(InputAction.TouchContact(active = false))
+            send(InputAction.TouchContact(active = false))
         }
     }
 
@@ -192,7 +221,7 @@ class TouchInteractionCaptureController(
 
         override fun onMouseButton(button: MouseButton, down: Boolean) {
             cancelFling()
-            actionRouter.route(if (down) InputAction.ButtonDown(button) else InputAction.ButtonUp(button))
+            send(if (down) InputAction.ButtonDown(button) else InputAction.ButtonUp(button))
         }
 
         override fun onScrollStripBegin() {
@@ -288,7 +317,7 @@ class TouchInteractionCaptureController(
         resetTouchDeltaResiduals()
         lastFingerX = Float.NaN
         lastFingerY = Float.NaN
-        actionRouter.route(InputAction.TouchContact(active = false))
+        send(InputAction.TouchContact(active = false))
         detachEdgeHighlightOverlay()
         detachDebugOverlay()
         controller = null
@@ -323,7 +352,7 @@ class TouchInteractionCaptureController(
                 is InputAction.SystemGesture -> performGesture(action.kind)
                 else -> {
                     cancelFling()
-                    actionRouter.route(action)
+                    send(action)
                     if (action is InputAction.ButtonDown && action.button == MouseButton.LEFT) {
                         windowController?.setDragActive(true)
                     } else if (action is InputAction.ButtonUp && action.button == MouseButton.LEFT) {
@@ -464,10 +493,10 @@ class TouchInteractionCaptureController(
         }
 
         if (dispatchDx != 0 || dispatchDy != 0) {
-            actionRouter.route(InputAction.ScrollBy(dispatchDx, dispatchDy))
+            send(InputAction.ScrollBy(dispatchDx, dispatchDy))
         }
         if (sendStop) {
-            actionRouter.route(InputAction.ScrollBy(0, 0))
+            send(InputAction.ScrollBy(0, 0))
         }
     }
 
@@ -481,7 +510,7 @@ class TouchInteractionCaptureController(
             stopRequested = false
         }
         if (sendStopMarker) {
-            actionRouter.route(InputAction.ScrollBy(0, 0))
+            send(InputAction.ScrollBy(0, 0))
         }
     }
 
@@ -1176,6 +1205,7 @@ class TouchInteractionCaptureController(
         const val EDGE_HIGHLIGHT_OVERLAY_TITLE = "TouchpadEdgeHighlight"
         const val DEBUG_OVERLAY_TITLE = "TouchpadDebugOverlay"
         const val DEBUG_TARGET_SERIAL = "127.0.0.1:5555"
+        const val PASS_THROUGH_SETTLE_MS = 50L
         const val MAX_SCROLL_CHUNK_PER_TICK = 240
         const val MAX_PENDING_SCROLL = 24_000
         const val FLING_INERTIA_REFERENCE_MS = 2_500

@@ -109,6 +109,8 @@ data class SystemStatus(
     val windowMode: Boolean,
     val shizukuMode: Boolean = false,
     val shizukuReady: Boolean = false,
+    val shizukuInstalled: Boolean = false,
+    val shizukuRunning: Boolean = false,
 ) {
     /** A live ADB session proves pairing, so it wins over the periodic pairing probe. */
     val effectivePaired: Boolean? get() = if (adbConnected) true else paired

@@ -25,6 +25,10 @@ android {
         versionCode = code
         versionName = "$major.$minor.$patch-$source+$code"
 
+        // Read-only token for the in-app updater. It ships inside the APK, so never give it write access.
+        val githubToken = System.getenv("GH_TOKEN").orEmpty().trim()
+        buildConfigField("String", "GH_TOKEN", "\"$githubToken\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

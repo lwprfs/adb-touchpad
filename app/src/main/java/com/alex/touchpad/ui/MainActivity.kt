@@ -1,6 +1,12 @@
 package com.alex.touchpad.ui
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import com.alex.touchpad.update.AppUpdater
+import com.alex.touchpad.update.UpdateActivity
+import com.alex.touchpad.update.UpdatePrefs
+import kotlinx.coroutines.launch
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
@@ -68,12 +74,33 @@ class MainActivity : AppCompatActivity(), AppNavigator {
             }
         }
 
+        if (savedInstanceState == null) checkForUpdate()
+
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() = onBackRequested()
             },
         )
+    }
+
+    /** Quiet check on launch when the chosen interval has passed; errors are ignored here. */
+    private fun checkForUpdate() {
+        val prefs = UpdatePrefs(this)
+        if (!prefs.isCheckDue()) return
+        lifecycleScope.launch {
+            val info = runCatching { AppUpdater.check(prefs.channel) }.getOrNull() ?: return@launch
+            prefs.lastCheck = System.currentTimeMillis()
+            if (!info.isNewer || isFinishing || isDestroyed) return@launch
+            MaterialAlertDialogBuilder(this@MainActivity)
+                .setTitle(R.string.update_title)
+                .setMessage(getString(R.string.update_available, info.versionName))
+                .setPositiveButton(R.string.update_view) { _, _ ->
+                    startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

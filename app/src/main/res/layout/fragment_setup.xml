@@ -81,6 +81,36 @@
                 android:visibility="gone" />
         </com.alex.touchpad.ui.components.StatusCard>
 
+        <!-- Connection method: Shizuku -->
+        <com.alex.touchpad.ui.components.StatusCard
+            android:id="@+id/setupShizukuCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardSubtitle="@string/shizuku_card_subtitle"
+            app:cardTitle="@string/shizuku_card_title">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/setupShizukuSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/shizuku_switch" />
+
+            <LinearLayout
+                android:id="@+id/setupShizukuRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/setupShizukuButton"
+                style="@style/Widget.Touchpad.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
+        </com.alex.touchpad.ui.components.StatusCard>
+
         <!-- Step 2: developer options -->
         <com.alex.touchpad.ui.components.StatusCard
             android:id="@+id/setupDevCard"

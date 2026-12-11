@@ -1,6 +1,9 @@
 package com.alex.touchpad.ui.setup
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.widget.Toast
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -16,6 +19,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.alex.touchpad.R
+import com.alex.touchpad.backend.ShizukuShell
+import com.google.android.material.materialswitch.MaterialSwitch
+import rikka.shizuku.Shizuku
 import com.alex.touchpad.ui.AppTab
 import com.alex.touchpad.ui.HelpActivity
 import com.alex.touchpad.ui.components.BadgeKind
@@ -66,6 +72,38 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
 
     private var lastPairSuccessCounter = -1
 
+    private lateinit var shizukuCard: StatusCard
+    private lateinit var shizukuSwitch: MaterialSwitch
+    private lateinit var shizukuRows: LinearLayout
+    private lateinit var shizukuButton: MaterialButton
+    private var lastStatus: SystemStatus? = null
+    private var lastState: SetupUiState? = null
+
+    private val permissionListener = Shizuku.OnRequestPermissionResultListener { _, result ->
+        val message = if (result == PackageManager.PERMISSION_GRANTED) R.string.shizuku_granted else R.string.shizuku_denied
+        context?.let { Toast.makeText(it, message, Toast.LENGTH_LONG).show() }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+    }
+
+    override fun onDestroy() {
+        Shizuku.removeRequestPermissionResultListener(permissionListener)
+        super.onDestroy()
+    }
+
+    private fun onShizukuButton() {
+        if (ShizukuShell.isRunning()) {
+            runCatching { Shizuku.requestPermission(4201) }
+            return
+        }
+        val launch = requireContext().packageManager.getLaunchIntentForPackage(ShizukuShell.PACKAGE)
+        val intent = launch ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+        runCatching { startActivity(intent) }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         summaryCard = view.findViewById(R.id.setupSummaryCard)
@@ -94,6 +132,21 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         connectButton = view.findViewById(R.id.setupConnectButton)
         daemonButton = view.findViewById(R.id.setupDaemonButton)
         backendResult = view.findViewById(R.id.setupBackendResult)
+
+        shizukuCard = view.findViewById(R.id.setupShizukuCard)
+        shizukuSwitch = view.findViewById(R.id.setupShizukuSwitch)
+        shizukuRows = view.findViewById(R.id.setupShizukuRows)
+        shizukuButton = view.findViewById(R.id.setupShizukuButton)
+        shizukuSwitch.isChecked = ShizukuShell.isEnabled(requireContext())
+        shizukuSwitch.setOnCheckedChangeListener { _, checked ->
+            ShizukuShell.setEnabled(requireContext(), checked)
+            if (checked && ShizukuShell.isRunning() && !ShizukuShell.isReady()) onShizukuButton()
+            // Redraw at once; the status monitor catches up within a second.
+            lastState?.let { state ->
+                render(state.copy(status = state.status.copy(shizukuMode = checked, shizukuReady = ShizukuShell.isReady())))
+            }
+        }
+        shizukuButton.setOnClickListener { onShizukuButton() }
 
         viewIssuesButton.setOnClickListener {
             if (parentFragmentManager.findFragmentByTag(SetupDiagnosticFragment.TAG) == null) {
@@ -134,6 +187,36 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         }
     }
 
+    private fun renderShizuku(status: SystemStatus) {
+        val on = status.shizukuMode
+        shizukuRows.isVisible = on
+        shizukuButton.isVisible = on && !status.shizukuReady
+        if (!on) {
+            shizukuCard.setBadge(BadgeKind.NEUTRAL, getString(R.string.info_off))
+            return
+        }
+        shizukuCard.setBadge(
+            if (status.shizukuReady) BadgeKind.SUCCESS else BadgeKind.REQUIRED,
+            getString(if (status.shizukuReady) R.string.state_ready else R.string.badge_required),
+        )
+        clearRows(shizukuRows)
+        fun row(label: Int, ok: Boolean) = addRow(
+            shizukuRows, getString(label),
+            if (ok) BadgeKind.SUCCESS else BadgeKind.ERROR,
+            getString(if (ok) R.string.shizuku_yes else R.string.shizuku_no),
+        )
+        row(R.string.shizuku_row_installed, status.shizukuInstalled || status.shizukuRunning)
+        row(R.string.shizuku_row_running, status.shizukuRunning)
+        row(R.string.shizuku_row_permission, status.shizukuReady)
+        shizukuButton.setText(
+            when {
+                status.shizukuRunning -> R.string.shizuku_grant
+                status.shizukuInstalled -> R.string.shizuku_open
+                else -> R.string.shizuku_get
+            },
+        )
+    }
+
     private fun submitPairing() {
         viewModel.pair(portInput.text?.toString().orEmpty(), codeInput.text?.toString().orEmpty())
     }
@@ -155,7 +238,12 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         if (on) BadgeKind.SUCCESS to getString(R.string.info_on) else offKind to getString(R.string.info_off)
 
     private fun render(state: SetupUiState) {
-        val status = state.status
+        lastState = state
+        val shizuku = ShizukuShell.isEnabled(requireContext())
+        val status = state.status.copy(shizukuMode = shizuku)
+        renderShizuku(status)
+        devCard.isVisible = !shizuku
+        pairCard.isVisible = !shizuku
 
         // ---- Step states -------------------------------------------------------------------
         val compatOk = status.apiSupported && status.abiSupported
@@ -163,7 +251,11 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         val pairOk = status.effectivePaired == true
         val a11yOk = status.accessibilityOk
         val backendOk = status.adbConnected && status.backendRunning
-        val steps = listOf(compatOk, devOk, pairOk, a11yOk, backendOk)
+        val steps = if (status.shizukuMode) {
+            listOf(compatOk, status.shizukuReady, a11yOk, backendOk)
+        } else {
+            listOf(compatOk, devOk, pairOk, a11yOk, backendOk)
+        }
         val doneCount = steps.count { it }
 
         fun stepKind(done: Boolean, pending: Boolean = false): BadgeKind = when {
@@ -206,12 +298,14 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
             getString(if (status.abiSupported) R.string.badge_supported else R.string.badge_unsupported),
             status.deviceAbis,
         )
-        addRow(
-            compatRows, getString(R.string.setup_row_wireless_support),
-            if (status.apiSupported) BadgeKind.SUCCESS else BadgeKind.ERROR,
-            getString(if (status.apiSupported) R.string.badge_supported else R.string.badge_unsupported),
-            getString(R.string.setup_row_wireless_support_detail),
-        )
+        if (!status.shizukuMode) {
+            addRow(
+                compatRows, getString(R.string.setup_row_wireless_support),
+                if (status.apiSupported) BadgeKind.SUCCESS else BadgeKind.ERROR,
+                getString(if (status.apiSupported) R.string.badge_supported else R.string.badge_unsupported),
+                getString(R.string.setup_row_wireless_support_detail),
+            )
+        }
         addRow(
             compatRows, getString(R.string.setup_row_notifications),
             if (status.notificationsGranted) BadgeKind.SUCCESS else BadgeKind.RECOMMENDED,
@@ -269,7 +363,7 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         }
 
         // ---- 4. Accessibility --------------------------------------------------------------
-        a11yCard.setStep(4, stepKind(a11yOk))
+        a11yCard.setStep(if (status.shizukuMode) 3 else 4, stepKind(a11yOk))
         a11yCard.setBadge(
             if (a11yOk) BadgeKind.SUCCESS else BadgeKind.REQUIRED,
             getString(
@@ -283,14 +377,14 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
 
         // ---- 5. Backend --------------------------------------------------------------------
         val backend = state.backend
-        backendCard.setStep(5, stepKind(backendOk))
+        backendCard.setStep(if (status.shizukuMode) 4 else 5, stepKind(backendOk))
         backendCard.setBadge(
             if (backendOk) BadgeKind.SUCCESS else BadgeKind.REQUIRED,
             getString(if (backendOk) R.string.info_connected else R.string.badge_required),
         )
         clearRows(backendRows)
         val w = onOff(status.wirelessDebuggingEnabled || status.adbConnected, BadgeKind.ERROR)
-        addRow(backendRows, getString(R.string.setup_row_wireless_adb), w.first, w.second)
+        if (!status.shizukuMode) addRow(backendRows, getString(R.string.setup_row_wireless_adb), w.first, w.second)
         addRow(
             backendRows, getString(R.string.setup_row_backend),
             if (status.adbConnected) BadgeKind.SUCCESS else if (status.backendRunning) BadgeKind.INACTIVE else BadgeKind.ERROR,

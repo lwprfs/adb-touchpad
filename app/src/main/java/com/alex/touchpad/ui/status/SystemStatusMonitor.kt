@@ -60,6 +60,8 @@ class SystemStatusMonitor(
             windowMode = container.settingsRepository.touchpadWindowModeEnabled.value,
             shizukuMode = ShizukuShell.isEnabled(appContext),
             shizukuReady = ShizukuShell.isReady(),
+            shizukuInstalled = ShizukuShell.isInstalled(appContext),
+            shizukuRunning = ShizukuShell.isRunning(),
         )
     }
 

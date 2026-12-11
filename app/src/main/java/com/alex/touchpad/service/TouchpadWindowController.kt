@@ -60,6 +60,20 @@ class TouchpadWindowController(
     private var rootView: LinearLayout? = null
     private var params: WindowManager.LayoutParams? = null
     private var attached = false
+
+    /** Transparent full-screen layer under the pad that swallows finger touches while locked. */
+    private var blockerView: View? = null
+    private var blockerParams: WindowManager.LayoutParams? = null
+    private var screenLocked = false
+    private var padX: Int? = null
+    private var padY: Int? = null
+    private var bubbleX: Int? = null
+    private var bubbleY: Int? = null
+    private var passThrough = false
+    private val restoreTouch = Runnable { setPassThrough(false) }
+    private val vanish = Runnable { rootView?.animate()?.alpha(0f)?.setDuration(200L)?.start() }
+    private val layoutPrefsListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> uiScope.launch { rebuild() } }
     private var collapsed = false
     private var selectedCategory = NavCategory.NAVIGATION
     private var leftHeld = false
@@ -82,6 +96,7 @@ class TouchpadWindowController(
         if (layoutJob?.isActive == true) {
             return
         }
+        NavLayout.prefs(service).registerOnSharedPreferenceChangeListener(layoutPrefsListener)
         layoutJob = uiScope.launch {
             combine(
                 combine(
@@ -103,6 +118,9 @@ class TouchpadWindowController(
                     first = false
                 } else if (x < 0 && attached) {
                     // "Reset position" pressed in settings.
+                    params = null
+                    padX = null
+                    padY = null
                     rebuild()
                 }
             }
@@ -110,6 +128,7 @@ class TouchpadWindowController(
     }
 
     fun hide() {
+        NavLayout.prefs(service).unregisterOnSharedPreferenceChangeListener(layoutPrefsListener)
         layoutJob?.cancel()
         layoutJob = null
         resetPositionJob?.cancel()
@@ -121,6 +140,64 @@ class TouchpadWindowController(
     fun destroy() {
         hide()
         uiScope.cancel()
+    }
+
+    /**
+     * Lets the virtual mouse reach the app underneath: our windows ignore input for a moment, so a
+     * click or scroll lands behind the touchpad. A finger already down keeps its gesture.
+     * Returns true when the windows were just changed and the caller should wait briefly.
+     */
+    fun openPassThrough(): Boolean {
+        val root = rootView ?: return false
+        root.removeCallbacks(restoreTouch)
+        val changed = !passThrough
+        if (changed) setPassThrough(true)
+        root.postDelayed(restoreTouch, PASS_THROUGH_MS)
+        return changed
+    }
+
+    private fun setPassThrough(enabled: Boolean) {
+        passThrough = enabled
+        listOf(rootView to params, blockerView to blockerParams).forEach { (view, lp) ->
+            if (view == null || lp == null) return@forEach
+            lp.flags = if (enabled) {
+                lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            } else {
+                lp.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            }
+            runCatching { windowManager.updateViewLayout(view, lp) }
+        }
+    }
+
+    private var leftLatched = false
+    private var rightLatched = false
+
+    fun isLatched(button: MouseButton): Boolean = when (button) {
+        MouseButton.LEFT -> leftLatched
+        MouseButton.RIGHT -> rightLatched
+        MouseButton.MIDDLE -> false
+    }
+
+    private fun setLatched(button: MouseButton, latched: Boolean) {
+        if (button == MouseButton.LEFT) leftLatched = latched else rightLatched = latched
+    }
+
+    private fun addBlocker() {
+        if (!screenLocked) return
+        val view = View(service).apply { setOnTouchListener { _, _ -> true } }
+        // MATCH_PARENT overlays stay inside the system bars, so Home/notifications remain as a way out.
+        val lp = WindowManager.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        )
+        runCatching {
+            windowManager.addView(view, lp)
+            blockerView = view
+            blockerParams = lp
+        }.onFailure { Log.w(TAG, "Failed to add screen lock layer", it) }
     }
 
     /** Visual drag-mode indicator; safe to call from any thread. */
@@ -161,26 +238,26 @@ class TouchpadWindowController(
 
     private fun rebuild() {
         releaseHeldButtons()
-        val previous = params
-        val resetRequested = settings.windowPosX.value < 0
-        val keepX = if (resetRequested) null else previous?.x
-        val keepY = if (resetRequested) null else previous?.y
         removeWindow()
 
         val bounds = screenBounds()
         val margin = fixed(6f)
-        val windowWidth = min(scaled(WINDOW_BASE_WIDTH_DP), bounds.width() - (margin * 2)).coerceAtLeast(fixed(96f))
-        val view = buildView(windowWidth)
+        val windowWidth = if (collapsed) {
+            fixed(BUBBLE_DP)
+        } else {
+            min(scaled(WINDOW_BASE_WIDTH_DP), bounds.width() - (margin * 2)).coerceAtLeast(fixed(96f))
+        }
+        val view = if (collapsed) buildBubble() else buildView(windowWidth)
         view.alpha = settings.windowOpacityPercent.value / 100f
         view.measure(
             View.MeasureSpec.makeMeasureSpec(windowWidth, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
         )
-        val windowHeight = view.measuredHeight
+        val windowHeight = if (collapsed) windowWidth else view.measuredHeight
 
         val layoutParams = WindowManager.LayoutParams(
             windowWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            if (collapsed) windowWidth else ViewGroup.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -193,11 +270,14 @@ class TouchpadWindowController(
 
         val savedX = settings.windowPosX.value
         val savedY = settings.windowPosY.value
-        val startX = keepX ?: if (savedX >= 0) savedX else (bounds.width() - windowWidth) / 2
-        val startY = keepY ?: if (savedY >= 0) savedY else bounds.height() - bottomInset() - windowHeight - fixed(16f)
+        val homeX = padX ?: if (savedX >= 0) savedX else (bounds.width() - windowWidth) / 2
+        val homeY = padY ?: if (savedY >= 0) savedY else bounds.height() - bottomInset() - windowHeight - fixed(16f)
+        val startX = if (collapsed) bubbleX ?: (bounds.width() - windowWidth - margin) else homeX
+        val startY = if (collapsed) bubbleY ?: (bounds.height() / 2) else homeY
         layoutParams.x = clamp(startX, 0, max(0, bounds.width() - windowWidth))
         layoutParams.y = clamp(startY, 0, max(0, bounds.height() - windowHeight))
 
+        addBlocker()
         runCatching {
             windowManager.addView(view, layoutParams)
             rootView = view
@@ -210,13 +290,39 @@ class TouchpadWindowController(
 
     private fun removeWindow() {
         val view = rootView
+        view?.removeCallbacks(restoreTouch)
+        view?.removeCallbacks(vanish)
+        passThrough = false
         if (attached && view != null) {
             runCatching { windowManager.removeView(view) }
                 .onFailure { error -> Log.w(TAG, "Failed to remove touchpad window", error) }
         }
+        blockerView?.let { runCatching { windowManager.removeView(it) } }
+        blockerView = null
+        blockerParams = null
         attached = false
         rootView = null
         params = null
+    }
+
+    /** Collapsed state: a round bubble. Drag to move, tap to reopen. */
+    private fun buildBubble(): LinearLayout {
+        padView = null
+        val root = LinearLayout(service).apply {
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_pad_bubble)
+            contentDescription = service.getString(R.string.pad_collapse_description)
+        }
+        val icon = ImageView(service).apply {
+            setImageResource(R.drawable.ic_pad_expand)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        root.addView(icon, LinearLayout.LayoutParams(fixed(26f), fixed(26f)))
+        root.setOnTouchListener(handleTouchListener {
+            collapsed = false
+            rebuild()
+        })
+        return root
     }
 
     private fun buildView(windowWidth: Int): LinearLayout {
@@ -229,7 +335,7 @@ class TouchpadWindowController(
         }
 
         // ---- handle (drag to move) + collapse button
-        val handleHeight = max(scaled(26f), fixed(22f))
+        val handleHeight = max(scaled(32f), fixed(28f))
         val handleRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -242,25 +348,28 @@ class TouchpadWindowController(
             setOnTouchListener(handleTouchListener())
         }
         handleRow.addView(grip, LinearLayout.LayoutParams(0, handleHeight, 1f))
-        val collapse = ImageView(context).apply {
-            setImageResource(if (collapsed) R.drawable.ic_pad_expand else R.drawable.ic_pad_collapse)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
-            setBackgroundResource(R.drawable.bg_nav_button)
-            contentDescription = context.getString(R.string.pad_collapse_description)
-            setPadding(scaled(4f), scaled(4f), scaled(4f), scaled(4f))
-            setOnClickListener {
-                collapsed = !collapsed
-                rebuild()
+        fun headerButton(icon: Int, description: Int, onClick: () -> Unit) {
+            val button = ImageView(context).apply {
+                setImageResource(icon)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setBackgroundResource(R.drawable.bg_nav_button)
+                contentDescription = context.getString(description)
+                setPadding(scaled(4f), scaled(4f), scaled(4f), scaled(4f))
+                setOnClickListener { onClick() }
             }
+            val lp = LinearLayout.LayoutParams(handleHeight + scaled(10f), handleHeight)
+            lp.marginStart = scaled(4f)
+            handleRow.addView(button, lp)
         }
-        val collapseLp = LinearLayout.LayoutParams(handleHeight + scaled(6f), handleHeight)
-        collapseLp.marginStart = scaled(4f)
-        handleRow.addView(collapse, collapseLp)
+        headerButton(if (screenLocked) R.drawable.ic_pad_locked else R.drawable.ic_pad_unlocked, R.string.pad_lock_description) {
+            screenLocked = !screenLocked
+            rebuild()
+        }
+        headerButton(R.drawable.ic_pad_collapse, R.string.pad_collapse_description) {
+            collapsed = true
+            rebuild()
+        }
         root.addView(handleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        if (collapsed) {
-            return root
-        }
 
         // ---- pad + wheel strip
         val gap = scaled(4f)
@@ -268,7 +377,19 @@ class TouchpadWindowController(
         val padWidth = windowWidth - (pad * 2) - stripWidth - gap
         val padHeight = (padWidth * PAD_ASPECT * (settings.windowHeightPercent.value / 100f)).toInt().coerceAtLeast(fixed(60f))
         val padRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-        val padView = PadView(context) { event -> host.onPadMotion(event) }.apply {
+        val padView = PadView(context) { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> if (NavLayout.vanishEnabled(service)) {
+                    rootView?.postDelayed(vanish, VANISH_DELAY_MS)
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> rootView?.let { root ->
+                    root.removeCallbacks(vanish)
+                    root.animate().alpha(settings.windowOpacityPercent.value / 100f).setDuration(150L).start()
+                }
+            }
+            host.onPadMotion(event)
+        }.apply {
             setBackgroundResource(if (dragActive) R.drawable.bg_pad_surface_drag else R.drawable.bg_pad_surface)
         }
         this.padView = padView
@@ -319,7 +440,7 @@ class TouchpadWindowController(
 
                 fun fillActions() {
                     actionRow.removeAllViews()
-                    NavAction.forCategory(selectedCategory).forEach { action ->
+                    NavLayout.ordered(service, selectedCategory).filter { NavLayout.isShown(service, it) }.forEach { action ->
                         actionRow.addView(navButton(context, action), LinearLayout.LayoutParams(0, max(scaled(38f), fixed(30f)), 1f))
                     }
                     chips.forEach { (cat, chip) -> chip.isSelected = cat == selectedCategory }
@@ -361,7 +482,7 @@ class TouchpadWindowController(
         if (settings.navCategoryNavigationEnabled.value) add(NavCategory.NAVIGATION)
         if (settings.navCategoryMediaEnabled.value) add(NavCategory.MEDIA)
         if (settings.navCategorySystemEnabled.value) add(NavCategory.SYSTEM)
-    }
+    }.filter { category -> NavAction.forCategory(category).any { NavLayout.isShown(service, it) } }
 
     private fun navButton(context: Context, action: NavAction): ImageView {
         return ImageView(context).apply {
@@ -394,6 +515,8 @@ class TouchpadWindowController(
             contentDescription = context.getString(descriptionRes)
             val p = scaled(5f)
             setPadding(p, p, p, p)
+            var lastReleaseAt = 0L
+            var unlatching = false
             setOnTouchListener { v, event ->
                 if (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) {
                     return@setOnTouchListener true
@@ -401,13 +524,27 @@ class TouchpadWindowController(
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         v.isPressed = true
-                        setHeld(button, true)
+                        if (isLatched(button)) {
+                            // Single tap on a locked button lets go.
+                            unlatching = true
+                            setLatched(button, false)
+                            v.isSelected = false
+                            setHeld(button, false)
+                        } else {
+                            unlatching = false
+                            if (event.eventTime - lastReleaseAt < DOUBLE_TAP_MS) {
+                                setLatched(button, true)
+                                v.isSelected = true
+                            }
+                            setHeld(button, true)
+                        }
                         if (button == MouseButton.RIGHT) feedback.onRightClick() else feedback.onClick()
                     }
 
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         v.isPressed = false
-                        setHeld(button, false)
+                        if (!isLatched(button)) setHeld(button, false)
+                        lastReleaseAt = if (unlatching) 0L else event.eventTime
                     }
                 }
                 true
@@ -433,13 +570,17 @@ class TouchpadWindowController(
     }
 
     private fun releaseHeldButtons() {
+        leftLatched = false
+        rightLatched = false
         if (leftHeld) setHeld(MouseButton.LEFT, false)
         if (rightHeld) setHeld(MouseButton.RIGHT, false)
     }
 
     // ---------------------------------------------------------------- moving the window
 
-    private fun handleTouchListener(): View.OnTouchListener {
+    private fun handleTouchListener(onTap: (() -> Unit)? = null): View.OnTouchListener {
+        var moved = false
+        val slop = android.view.ViewConfiguration.get(service).scaledTouchSlop
         var downRawX = 0f
         var downRawY = 0f
         var startX = 0
@@ -456,9 +597,12 @@ class TouchpadWindowController(
                     downRawY = event.rawY
                     startX = lp.x
                     startY = lp.y
+                    moved = false
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (kotlin.math.hypot(event.rawX - downRawX, event.rawY - downRawY) > slop) moved = true
+                    if (!moved) return@OnTouchListener true
                     val bounds = screenBounds()
                     lp.x = clamp(startX + (event.rawX - downRawX).toInt(), 0, max(0, bounds.width() - root.width))
                     lp.y = clamp(startY + (event.rawY - downRawY).toInt(), 0, max(0, bounds.height() - root.height))
@@ -466,7 +610,15 @@ class TouchpadWindowController(
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    settings.setWindowPosition(lp.x, lp.y)
+                    if (collapsed) {
+                        bubbleX = lp.x
+                        bubbleY = lp.y
+                        if (!moved && event.actionMasked == MotionEvent.ACTION_UP) onTap?.invoke()
+                    } else if (moved) {
+                        padX = lp.x
+                        padY = lp.y
+                        settings.setWindowPosition(lp.x, lp.y)
+                    }
                 }
             }
             true
@@ -576,5 +728,9 @@ class TouchpadWindowController(
         const val WINDOW_TITLE = "TouchpadFloatingWindow"
         const val WINDOW_BASE_WIDTH_DP = 330f
         const val PAD_ASPECT = 0.62f
+        const val BUBBLE_DP = 56f
+        const val VANISH_DELAY_MS = 1_500L
+        const val PASS_THROUGH_MS = 300L
+        const val DOUBLE_TAP_MS = 350L
     }
 }

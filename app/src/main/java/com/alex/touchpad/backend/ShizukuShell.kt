@@ -23,6 +23,11 @@ object ShizukuShell {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
+    const val PACKAGE = "moe.shizuku.privileged.api"
+
+    fun isInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
+
     fun isRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
     fun isReady(): Boolean = runCatching {
@@ -49,7 +54,7 @@ object ShizukuShell {
 
     private fun local(script: String): Process = ProcessBuilder("/system/bin/sh", "-c", script).start()
 
-    private fun newRemoteProcess(script: String): Process {
+    fun newRemoteProcess(script: String): Process {
         // Shizuku.newProcess is private in API 13; reflection is the usual way to reach it.
         val method = Shizuku::class.java.getDeclaredMethod(
             "newProcess",
