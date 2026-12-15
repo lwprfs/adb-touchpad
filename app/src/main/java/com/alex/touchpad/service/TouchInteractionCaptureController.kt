@@ -272,9 +272,15 @@ class TouchInteractionCaptureController(
                 windowController = window
                 windowModeActive = true
                 window.show()
-                // show() builds the window synchronously on the main thread; if the overlay could not be
-                // attached, fail the enable instead of reporting an active overlay that does not exist.
-                check(window.isAttached()) { "touchpad overlay window was not attached" }
+                // The pad window is built by a Main.immediate collector, so it may not be attached yet when
+                // show() returns. Verify a moment later instead of failing the start here.
+                uiScope.launch {
+                    delay(ATTACH_VERIFY_MS)
+                    if (enabled && windowModeActive && windowController?.isAttached() == false) {
+                        Log.w(TAG, "Touchpad overlay window is not attached after start")
+                        overlayAttachedState.value = false
+                    }
+                }
             } else {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                     return@runCatching false
@@ -1244,6 +1250,7 @@ class TouchInteractionCaptureController(
         const val DEBUG_OVERLAY_TITLE = "TouchpadDebugOverlay"
         const val DEBUG_TARGET_SERIAL = "127.0.0.1:5555"
         const val PASS_THROUGH_SETTLE_MS = 50L
+        const val ATTACH_VERIFY_MS = 1_500L
         const val MAX_SCROLL_CHUNK_PER_TICK = 240
         const val MAX_PENDING_SCROLL = 24_000
         const val FLING_INERTIA_REFERENCE_MS = 2_500
