@@ -200,6 +200,9 @@ class SettingsRepository(context: Context) {
     val windowPosY: StateFlow<Int> = _windowPosY.asStateFlow()
     private val _navBarEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR, true))
     val navBarEnabled: StateFlow<Boolean> = _navBarEnabled.asStateFlow()
+    /** Optional always-visible navigation strip under the pad. Off by default: the Toolbox is the normal way in. */
+    private val _navStripAlwaysVisible = MutableStateFlow(prefs.getBoolean(KEY_NAV_STRIP_ALWAYS, DEFAULT_NAV_STRIP_ALWAYS))
+    val navStripAlwaysVisible: StateFlow<Boolean> = _navStripAlwaysVisible.asStateFlow()
     private val _navCategoryNavigationEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_NAVIGATION, true))
     val navCategoryNavigationEnabled: StateFlow<Boolean> = _navCategoryNavigationEnabled.asStateFlow()
     private val _navCategoryMediaEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_MEDIA, true))
@@ -565,6 +568,11 @@ class SettingsRepository(context: Context) {
         _navBarEnabled.value = enabled
     }
 
+    fun setNavStripAlwaysVisible(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_NAV_STRIP_ALWAYS, enabled).apply()
+        _navStripAlwaysVisible.value = enabled
+    }
+
     fun setNavCategoryNavigationEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_NAV_CAT_NAVIGATION, enabled).apply()
         _navCategoryNavigationEnabled.value = enabled
@@ -842,6 +850,7 @@ class SettingsRepository(context: Context) {
             appendValue("window_opacity_percent", windowOpacityPercent.value)
             appendValue("scroll_strip_sensitivity_percent", scrollStripSensitivityPercent.value)
             appendValue("nav_bar_enabled", navBarEnabled.value)
+            appendValue("nav_strip_always_visible", navStripAlwaysVisible.value)
 
             appendSection("gestures")
             appendValue("tap_to_click_enabled", tapToClickEnabled.value)
@@ -1047,6 +1056,8 @@ class SettingsRepository(context: Context) {
         const val KEY_WINDOW_POS_X = "window_pos_x"
         const val KEY_WINDOW_POS_Y = "window_pos_y"
         const val KEY_NAV_BAR = "nav_bar_enabled"
+        const val KEY_NAV_STRIP_ALWAYS = "nav_strip_always_visible"
+        const val DEFAULT_NAV_STRIP_ALWAYS = false
         const val KEY_NAV_CAT_NAVIGATION = "nav_category_navigation_enabled"
         const val KEY_NAV_CAT_MEDIA = "nav_category_media_enabled"
         const val KEY_NAV_CAT_SYSTEM = "nav_category_system_enabled"

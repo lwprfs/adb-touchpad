@@ -240,7 +240,12 @@ class TouchpadAccessibilityService : AccessibilityService() {
         if (instance === this) {
             instance = null
         }
-        touchInteractionCaptureController?.disable()
+        touchInteractionCaptureController?.release()
+        touchInteractionCaptureController = null
+        appContainer?.let {
+            it.overlayAttached.value = false
+            it.captureWindowMode.value = null
+        }
         updateServiceFlags(captureEnabled = false)
         collectJob?.cancel()
         windowModeJob?.cancel()
@@ -483,6 +488,8 @@ class TouchpadAccessibilityService : AccessibilityService() {
                 // Floating-window mode must NOT use touch-exploration capture, otherwise the whole screen is blocked.
                 updateServiceFlags(captureEnabled = !container.settingsRepository.touchpadWindowModeEnabled.value)
                 val touchInteractionEnabled = touchController.enable()
+                container.captureWindowMode.value =
+                    if (touchInteractionEnabled) container.settingsRepository.touchpadWindowModeEnabled.value else null
                 if (!touchInteractionEnabled) {
                     updateServiceFlags(captureEnabled = false)
                     container.overlayAttached.value = false
@@ -500,6 +507,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
 
         touchInteractionCaptureController?.disable()
         container.overlayAttached.value = false
+        container.captureWindowMode.value = null
         updateServiceFlags(captureEnabled = false)
         refreshQuickToggleOverlays()
     }

@@ -184,6 +184,13 @@ class AppContainer(context: Context) {
     val overlayDesired = MutableStateFlow(false)
     val overlayAttached = MutableStateFlow(false)
 
+    /**
+     * Which mode the attached capture really runs in: true = floating touchpad, false = fullscreen mouse,
+     * null = nothing attached. Written by the accessibility service after the capture controller confirmed it;
+     * the UI compares it with the selected mode instead of assuming they match.
+     */
+    val captureWindowMode = MutableStateFlow<Boolean?>(null)
+
     suspend fun sendDirectCommand(command: AdbCommand): Boolean {
         if (!sessionManager.isConnected.value) {
             if (!sessionManager.connect()) {

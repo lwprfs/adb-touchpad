@@ -148,6 +148,7 @@ object ConfigImporter {
         int("touchpad_window.window_opacity_percent", SettingsRepository.WINDOW_OPACITY_MIN, 100) { repo.setWindowOpacityPercent(it) }
         int("touchpad_window.scroll_strip_sensitivity_percent", 50, 300) { repo.setScrollStripSensitivityPercent(it) }
         bool("touchpad_window.nav_bar_enabled") { repo.setNavBarEnabled(it) }
+        bool("touchpad_window.nav_strip_always_visible") { repo.setNavStripAlwaysVisible(it) }
 
         // gestures
         bool("gestures.tap_to_click_enabled") { repo.setTapToClickEnabled(it) }

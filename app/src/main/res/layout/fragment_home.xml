@@ -69,6 +69,14 @@
                 android:layout_height="wrap_content"
                 android:indeterminate="true"
                 android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/homeStatusAction"
+                style="@style/Widget.Touchpad.Button.Tonal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:visibility="gone" />
         </com.alex.touchpad.ui.components.StatusCard>
 
         <!-- Setup warning -->
@@ -286,6 +294,46 @@
 
                     <com.alex.touchpad.ui.components.StatusBadge
                         android:id="@+id/homeInfoAccessibility"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/home_info_overlay"
+                        android:textAppearance="@style/TextAppearance.Touchpad.BodyStrong" />
+
+                    <com.alex.touchpad.ui.components.StatusBadge
+                        android:id="@+id/homeInfoOverlay"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/home_info_capture"
+                        android:textAppearance="@style/TextAppearance.Touchpad.BodyStrong" />
+
+                    <com.alex.touchpad.ui.components.StatusBadge
+                        android:id="@+id/homeInfoCapture"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />
                 </LinearLayout>

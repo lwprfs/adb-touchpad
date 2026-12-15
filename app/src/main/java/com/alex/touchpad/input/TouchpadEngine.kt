@@ -145,6 +145,14 @@ class TouchpadEngine(
         }
     }
 
+    /**
+     * Aborts every gesture in progress (hold-drag, drag inertia, scrolling) and returns the actions that
+     * release anything held. Used on teardown so a left button can never stay pressed.
+     */
+    fun cancelGesture(): List<InputAction> = synchronized(stateLock) {
+        cancelDragReleaseInertiaIfNeeded() + handleCancel()
+    }
+
     fun onTick(nowMs: Long): List<InputAction> = synchronized(stateLock) {
         expirePendingGestures(nowMs)
         val timedActions = armHoldDragIfDue(nowMs) + fireTwoFingerLongPressIfDue(nowMs)

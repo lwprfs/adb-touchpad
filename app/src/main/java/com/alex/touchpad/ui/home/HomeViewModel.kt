@@ -8,7 +8,8 @@ import com.alex.touchpad.R
 import com.alex.touchpad.TouchpadApplication
 import com.alex.touchpad.settings.EdgeZones
 import com.alex.touchpad.ui.status.OperatingMode
-import com.alex.touchpad.ui.status.OverallState
+import com.alex.touchpad.ui.status.RuntimeStatus
+import com.alex.touchpad.ui.status.runtimeStatus
 import com.alex.touchpad.ui.status.RuntimeActions
 import com.alex.touchpad.ui.status.SystemStatus
 import com.alex.touchpad.ui.status.SystemStatusMonitor
@@ -36,8 +37,14 @@ data class HomeUiState(
     val starting: Boolean,
     val summary: TouchpadSummary,
 ) {
-    val overall: OverallState get() = status.overall(starting)
+    /** The single derived status every Home surface renders from. */
+    val runtime: RuntimeStatus get() = status.runtimeStatus(starting)
+
+    /** The selected mode (what the user picked); [runningMode] is what is really attached. */
     val mode: OperatingMode get() = status.operatingMode
+    val runningMode: OperatingMode get() = status.runningMode
+
+    /** A capture session exists (requested and/or attached): Stop is offered and the mode is locked. */
     val captureActive: Boolean get() = status.captureRequested
 }
 

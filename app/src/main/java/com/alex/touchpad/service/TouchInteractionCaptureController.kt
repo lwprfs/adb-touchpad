@@ -43,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
@@ -122,14 +123,23 @@ class TouchInteractionCaptureController(
     /** Keeps touchpad-mode actions in order while the overlay steps aside for the mouse. */
     private val mouseQueue = Channel<InputAction>(Channel.UNLIMITED)
 
+    private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     init {
-        CoroutineScope(Dispatchers.Main.immediate).launch {
+        queueScope.launch {
             for (action in mouseQueue) {
-                val landsOnScreen = action is InputAction.ButtonDown ||
-                    action is InputAction.Click ||
-                    (action is InputAction.ScrollBy && (action.dx != 0 || action.dy != 0))
-                if (landsOnScreen && windowController?.openPassThrough() == true) {
-                    delay(PASS_THROUGH_SETTLE_MS)
+                val kind = when {
+                    action is InputAction.ButtonDown || action is InputAction.Click -> LandingKind.BUTTON
+                    action is InputAction.ScrollBy && (action.dx != 0 || action.dy != 0) -> LandingKind.SCROLL
+                    else -> LandingKind.NONE
+                }
+                // After teardown nothing may press or scroll anything any more; releases still go through.
+                if (kind != LandingKind.NONE && !enabled) continue
+                if (kind != LandingKind.NONE) {
+                    val (cursorX, cursorY) = cursorStateStore.snapshot()
+                    if (windowController?.openPassThrough(cursorX, cursorY, kind) == true) {
+                        delay(PASS_THROUGH_SETTLE_MS)
+                    }
                 }
                 actionRouter.route(action)
             }
@@ -262,6 +272,9 @@ class TouchInteractionCaptureController(
                 windowController = window
                 windowModeActive = true
                 window.show()
+                // show() builds the window synchronously on the main thread; if the overlay could not be
+                // attached, fail the enable instead of reporting an active overlay that does not exist.
+                check(window.isAttached()) { "touchpad overlay window was not attached" }
             } else {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                     return@runCatching false
@@ -310,9 +323,18 @@ class TouchInteractionCaptureController(
             runCatching { currentController.unregisterCallback(callback) }
                 .onFailure { error -> Log.w(TAG, "Failed to unregister TouchInteraction callback", error) }
         }
+        // Abort any gesture the engine still holds (hold-drag, drag inertia) and release the buttons *before*
+        // the window goes away, so a left/right button can never stay pressed after stop or a mode switch.
+        if (enabled) {
+            routeDirect(touchpadEngine.cancelGesture())
+        }
         windowController?.destroy()
         windowController = null
         windowModeActive = false
+        if (enabled) {
+            actionRouter.route(InputAction.ButtonUp(MouseButton.LEFT))
+            actionRouter.route(InputAction.ButtonUp(MouseButton.RIGHT))
+        }
         clearScrollPipeline(sendStopMarker = true)
         resetTouchDeltaResiduals()
         lastFingerX = Float.NaN
@@ -328,6 +350,22 @@ class TouchInteractionCaptureController(
                 feedbackModule.onOverlayToggle(false)
             }
             Log.i(TAG, "TouchInteraction capture disabled")
+        }
+    }
+
+    /** Releases everything for good (service destroyed): disables capture and stops all coroutines. */
+    fun release() {
+        teardown(silent = true)
+        mouseQueue.close()
+        queueScope.cancel()
+        uiScope.cancel()
+        dispatchScope.cancel()
+    }
+
+    /** Sends engine output straight to the backend (no overlay hop): used only while tearing down. */
+    private fun routeDirect(actions: List<InputAction>) {
+        actions.forEach { action ->
+            if (action is InputAction.ButtonUp || action is InputAction.ScrollBy) actionRouter.route(action)
         }
     }
 

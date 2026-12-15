@@ -65,11 +65,11 @@ object SettingsCatalog {
     private val needsTapToClick = Requirement({ it.tapToClickEnabled }, "Requires \"Tap to click\".")
     private val needsThreeFingerSwipe = Requirement({ it.threeFingerSwipeEnabled }, "Requires \"Three-finger swipe\".")
     private val needsEdgeScroll = Requirement({ it.oneFingerEdgeScrollEnabled }, "Requires \"One-finger edge scrolling\" (Gestures).")
-    private val needsNavBar = Requirement({ it.navBarEnabled }, "Requires \"Show navigation bar\".")
+    private val needsNavBar = Requirement({ it.navBarEnabled }, "Requires \"Show toolbox\".")
     private val needsKeepEdges = Requirement({ it.keepEdgesEnabled }, "Requires \"Keep normal touch on screen edges\".")
     private val needsNavBarSoft = Requirement(
         flow = { it.navBarEnabled },
-        message = "Buttons only appear while \"Show navigation bar\" is on.",
+        message = "Buttons only appear while \"Show toolbox\" is on.",
         blocking = false,
     )
     private val needsQuickToggle = Requirement({ it.quickToggleOverlayEnabled }, "Requires \"Corner overlay toggle\".")
@@ -314,7 +314,7 @@ object SettingsCatalog {
                     ),
                     sw("Two-finger tap", "A two-finger tap performs a right click.", { it.twoFingerTapEnabled }, { r, v -> r.setTwoFingerTapEnabled(v) }),
                     sw("Two-finger long press", "Hold two fingers to right-click.", { it.twoFingerLongPressEnabled }, { r, v -> r.setTwoFingerLongPressEnabled(v) }),
-                    sw("Three-finger tap", "A three-finger tap triggers its action.", { it.threeFingerTapEnabled }, { r, v -> r.setThreeFingerTapEnabled(v) }),
+                    sw("Three-finger tap", "A three-finger tap performs a middle click.", { it.threeFingerTapEnabled }, { r, v -> r.setThreeFingerTapEnabled(v) }),
                 ),
             ),
             SettingsSection(
@@ -469,11 +469,12 @@ object SettingsCatalog {
         NAVIGATION, R.string.cat_navigation_title, R.string.cat_navigation_desc, R.drawable.ic_ui_navigation,
         listOf(
             SettingsSection(
-                "Navigation bar", "Buttons under the floating pad (Back, Home, Recents, Notifications, Quick settings and more).",
+                "Toolbox", "A toolbox button on the floating pad opens a compact panel with Back, Home, Recents, Notifications, Quick settings and more. Changes apply immediately, also while the touchpad is running.",
                 listOf(
-                    sw("Show navigation bar", "Show system buttons under the touchpad.", { it.navBarEnabled }, { r, v -> r.setNavBarEnabled(v) }, touchpadModeNote),
-                    sw("Navigation buttons", "Back, Home, Recents and the notification shade.", { it.navCategoryNavigationEnabled }, { r, v -> r.setNavCategoryNavigationEnabled(v) }, needsNavBar),
-                    sw("Media buttons", "Volume, play and next.", { it.navCategoryMediaEnabled }, { r, v -> r.setNavCategoryMediaEnabled(v) }, needsNavBar),
+                    sw("Show toolbox", "Add a toolbox button to the pad. Tap it to open the navigation panel; choosing an action closes the panel.", { it.navBarEnabled }, { r, v -> r.setNavBarEnabled(v) }, touchpadModeNote),
+                    sw("Always show navigation strip", "Also keep the old always-visible button strip under the pad. Off by default; the toolbox does the same job without taking space.", { it.navStripAlwaysVisible }, { r, v -> r.setNavStripAlwaysVisible(v) }, needsNavBar),
+                    sw("Navigation buttons", "Back, Home, Recents, notification shade and quick settings.", { it.navCategoryNavigationEnabled }, { r, v -> r.setNavCategoryNavigationEnabled(v) }, needsNavBar),
+                    sw("Media buttons", "Volume, mute, previous, play/pause and next.", { it.navCategoryMediaEnabled }, { r, v -> r.setNavCategoryMediaEnabled(v) }, needsNavBar),
                     sw("System buttons", "Screenshot, lock, power menu and split screen.", { it.navCategorySystemEnabled }, { r, v -> r.setNavCategorySystemEnabled(v) }, needsNavBar),
                 ),
             ),

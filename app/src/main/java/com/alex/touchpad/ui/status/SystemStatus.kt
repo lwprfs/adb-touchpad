@@ -16,16 +16,6 @@ enum class OperatingMode {
     }
 }
 
-enum class OverallState {
-    CHECKING,
-    NOT_CONFIGURED,
-    DISCONNECTED,
-    CONNECTING,
-    READY,
-    ACTIVE,
-    ERROR,
-}
-
 enum class IssueSeverity {
     /** Must be fixed before touch capture can start. */
     ERROR,
@@ -104,7 +94,12 @@ data class SystemStatus(
     val daemonActive: Boolean,
     val notificationsGranted: Boolean,
     val runtimeMode: AppMode,
-    val captureRequested: Boolean,
+    /** The user (or restore logic) asked for capture to run. */
+    val captureDesired: Boolean,
+    /** The capture controller really attached its overlay / touch controller. */
+    val overlayAttached: Boolean,
+    /** Mode the attached capture runs in (true = floating touchpad); null when nothing is attached. */
+    val captureWindowMode: Boolean?,
     val autoConnectEnabled: Boolean,
     val windowMode: Boolean,
     val shizukuMode: Boolean = false,
@@ -116,6 +111,12 @@ data class SystemStatus(
     val effectivePaired: Boolean? get() = if (adbConnected) true else paired
 
     val operatingMode: OperatingMode get() = OperatingMode.fromWindowMode(windowMode)
+
+    /** A capture session exists: requested and/or attached. Drives the Stop button and the mode lock. */
+    val captureRequested: Boolean get() = captureDesired || overlayAttached
+
+    /** The mode that is really running if capture is attached, otherwise the selected one. */
+    val runningMode: OperatingMode get() = captureWindowMode?.let { OperatingMode.fromWindowMode(it) } ?: operatingMode
 
     val isFaulted: Boolean get() = runtimeMode == AppMode.FAULT
 
@@ -133,17 +134,6 @@ data class SystemStatus(
 
     /** Mandatory requirements satisfied (connection not required yet). */
     val requirementsMet: Boolean get() = blockingIssues.isEmpty()
-
-    fun overall(starting: Boolean): OverallState = when {
-        isFaulted -> OverallState.ERROR
-        captureRequested && adbConnected -> OverallState.ACTIVE
-        starting -> OverallState.CONNECTING
-        blockingIssues.any { it.id == IssueId.BACKEND_NOT_RUNNING } -> OverallState.ERROR
-        blockingIssues.isNotEmpty() -> OverallState.NOT_CONFIGURED
-        !adbConnected && (effectivePaired == null || !backendRunning) -> OverallState.CHECKING
-        !adbConnected -> OverallState.DISCONNECTED
-        else -> OverallState.READY
-    }
 
     private fun computeIssues(): List<SetupIssue> {
         val list = ArrayList<SetupIssue>()

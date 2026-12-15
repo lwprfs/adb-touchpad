@@ -74,6 +74,7 @@ object SettingsDefaults {
 
         // Navigation
         repo.setNavBarEnabled(true)
+        repo.setNavStripAlwaysVisible(SettingsRepository.DEFAULT_NAV_STRIP_ALWAYS)
         repo.setNavCategoryNavigationEnabled(true)
         repo.setNavCategoryMediaEnabled(true)
         repo.setNavCategorySystemEnabled(true)
