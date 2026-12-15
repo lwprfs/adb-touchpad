@@ -21,11 +21,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 
-/**
- * Reads the real device/runtime state (nothing is cached across app starts) and publishes a fresh
- * [SystemStatus] whenever any underlying signal changes, plus once per second for the signals that
- * have no change notification (accessibility list, Settings.Global flags, notification permission).
- */
 class SystemStatusMonitor(
     context: Context,
     private val container: AppContainer,
@@ -101,12 +96,6 @@ class SystemStatusMonitor(
         return runCatching { Settings.Global.getInt(appContext.contentResolver, name, 0) == 1 }.getOrDefault(false)
     }
 
-    /**
-     * True when the user has switched the service on. Three independent signals are checked because
-     * none is reliable on every device: the live service instance (proof it is connected), the
-     * secure-settings list (always current, also when granted over ADB or restored after an update),
-     * and AccessibilityManager (can be stale or empty on some OEM builds).
-     */
     private fun isAccessibilityServiceEnabled(): Boolean {
         if (TouchpadAccessibilityService.instance != null) return true
         return isListedInSecureSettings() || isListedInManager()
@@ -136,16 +125,13 @@ class SystemStatusMonitor(
         }
     }.getOrDefault(false)
 
-    /** Settings may store a class as ".service.X" or fully qualified; compare the qualified form. */
     private fun normalizedClass(component: ComponentName): String = component.className.let {
         if (it.startsWith(".")) component.packageName + it else it
     }
 
     companion object {
-        /** Mirrors `minSdk` in app/build.gradle.kts. */
         const val MIN_SUPPORTED_API = 33
 
-        /** The bundled native ADB binary is only shipped for arm64-v8a (see src/main/jniLibs). */
         const val REQUIRED_ABI = "arm64-v8a"
         private const val POLL_INTERVAL_MS = 1000L
     }

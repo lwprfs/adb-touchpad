@@ -14,11 +14,6 @@ import com.alex.touchpad.R
 import com.alex.touchpad.service.TouchpadAccessibilityService
 import kotlinx.coroutines.launch
 
-/**
- * Runs the existing cursor-centre calibration (AppContainer.calibrateCursorCenterMapping) behind the
- * same full-screen "do not touch" overlay the old UI used. Behaviour is unchanged: touch capture is
- * paused for the duration and restored afterwards.
- */
 object CalibrationRunner {
     private const val TEXT_TAG = "calibration_overlay_text"
     private const val PROGRESS_TAG = "calibration_overlay_progress"

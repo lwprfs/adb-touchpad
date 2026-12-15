@@ -42,11 +42,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/**
- * Turns [SettingItem]s into live views. Every control reads from and writes to the existing
- * SettingsRepository StateFlows, so nothing is cached and every change is applied immediately.
- * All collectors hang off [jobParent] so the whole screen can be rebuilt without leaking collectors.
- */
 class SettingsItemBinder(
     private val fragment: Fragment,
     private val actionContext: SettingsActionContext,
@@ -101,8 +96,6 @@ class SettingsItemBinder(
         return view
     }
 
-    // ---- Shared bits ---------------------------------------------------------------------------
-
     private fun bindCommon(view: View, item: SettingItem) {
         view.findViewById<TextView>(R.id.settingTitle).text = item.title
         view.findViewById<TextView>(R.id.settingDescription).apply {
@@ -136,8 +129,6 @@ class SettingsItemBinder(
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
 
-    // ---- Switch ---------------------------------------------------------------------------------
-
     private fun bindSwitch(parent: ViewGroup, item: SwitchSetting): View {
         val view = inflater.inflate(R.layout.view_setting_switch, parent, false)
         val toggle = view.findViewById<MaterialSwitch>(R.id.settingSwitch)
@@ -155,8 +146,6 @@ class SettingsItemBinder(
         return view
     }
 
-    // ---- Slider ---------------------------------------------------------------------------------
-
     private fun bindSlider(parent: ViewGroup, item: SliderSetting): View {
         val view = inflater.inflate(R.layout.view_setting_slider, parent, false)
         val slider = view.findViewById<Slider>(R.id.settingSlider)
@@ -171,15 +160,12 @@ class SettingsItemBinder(
             if (fromUser) item.onChange(repo, value.toInt())
         }
         collect(item.state(repo)) { value ->
-            // A stored value outside the slider's range must not crash the slider; show the nearest valid position.
             val shown = value.coerceIn(item.min, item.max)
             if (slider.value != shown.toFloat()) slider.value = shown.toFloat()
             valueText.text = label(shown)
         }
         return view
     }
-
-    // ---- Number ---------------------------------------------------------------------------------
 
     private fun bindNumber(parent: ViewGroup, item: NumberSetting): View {
         val view = inflater.inflate(R.layout.view_setting_number, parent, false)
@@ -201,7 +187,6 @@ class SettingsItemBinder(
                 is NumberResult.Ok -> {
                     layout.error = null
                     item.onCommit(repo, result.value)
-                    // Show what the repository actually stored (it may normalise the value).
                     input.setText(show(item.state(repo).value))
                 }
                 is NumberResult.Invalid -> layout.error = context.getString(result.message, *result.args.toTypedArray())
@@ -232,8 +217,6 @@ class SettingsItemBinder(
         return view
     }
 
-    // ---- Dropdown -------------------------------------------------------------------------------
-
     private fun bindDropdown(parent: ViewGroup, item: DropdownSetting): View {
         val view = inflater.inflate(R.layout.view_setting_dropdown, parent, false)
         val dropdown = view.findViewById<MaterialAutoCompleteTextView>(R.id.settingDropdown)
@@ -245,8 +228,6 @@ class SettingsItemBinder(
         }
         return view
     }
-
-    // ---- Action ---------------------------------------------------------------------------------
 
     private fun bindAction(parent: ViewGroup, item: ActionSetting): View {
         val view = inflater.inflate(R.layout.view_setting_action, parent, false)
@@ -272,8 +253,6 @@ class SettingsItemBinder(
         return view
     }
 
-    // ---- Info -----------------------------------------------------------------------------------
-
     private fun bindInfo(parent: ViewGroup, item: InfoSetting): View {
         val view = inflater.inflate(R.layout.view_setting_info, parent, false)
         val valueText = view.findViewById<TextView>(R.id.settingValue)
@@ -289,8 +268,6 @@ class SettingsItemBinder(
         }
         return view
     }
-
-    // ---- Calibration ----------------------------------------------------------------------------
 
     private fun bindCalibration(parent: ViewGroup, item: CalibrationSetting): View {
         val view = inflater.inflate(R.layout.view_setting_calibration, parent, false)
@@ -317,8 +294,6 @@ class SettingsItemBinder(
         return view
     }
 
-    // ---- Edge zones editor ----------------------------------------------------------------------
-
     private fun bindEdgeZones(parent: ViewGroup, item: EdgeZonesSetting): View {
         val view = inflater.inflate(R.layout.view_setting_custom, parent, false)
         val host = view.findViewById<FrameLayout>(R.id.settingCustomHost)
@@ -327,8 +302,6 @@ class SettingsItemBinder(
         editor.bind(repo, CoroutineScope(jobParent + Dispatchers.Main.immediate))
         return view
     }
-
-    // ---- Preference dropdown (non-repository values) ---------------------------------------------
 
     private fun bindPrefDropdown(parent: ViewGroup, item: PrefDropdownSetting): View {
         val view = inflater.inflate(R.layout.view_setting_dropdown, parent, false)
@@ -339,8 +312,6 @@ class SettingsItemBinder(
         dropdown.setOnItemClickListener { _, _, position, _ -> item.onSelect(context, position) }
         return view
     }
-
-    // ---- Touchpad button layout -----------------------------------------------------------------
 
     private fun bindNavLayout(parent: ViewGroup, item: NavLayoutSetting): View {
         val view = inflater.inflate(R.layout.view_setting_custom, parent, false)

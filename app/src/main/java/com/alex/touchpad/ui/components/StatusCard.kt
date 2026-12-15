@@ -16,10 +16,6 @@ import android.content.res.ColorStateList
 import com.alex.touchpad.R
 import com.google.android.material.card.MaterialCardView
 
-/**
- * A card with a status header (leading icon or step number, title, subtitle, badge) and a content area.
- * Children declared in XML inside `<StatusCard>` are placed in the content area automatically.
- */
 class StatusCard @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -86,7 +82,6 @@ class StatusCard @JvmOverloads constructor(
         }
     }
 
-    /** Shows a vector icon on a disc coloured for [kind]. */
     fun setLeadingIcon(@DrawableRes icon: Int, kind: BadgeKind) {
         leadingFrame.isVisible = true
         leadingFrame.setBackgroundResource(kind.discBackground())
@@ -99,7 +94,6 @@ class StatusCard @JvmOverloads constructor(
         )
     }
 
-    /** Step indicator: the step number, or a check mark once the step is [BadgeKind.SUCCESS]. */
     fun setStep(number: Int, kind: BadgeKind) {
         if (kind == BadgeKind.SUCCESS) {
             setLeadingIcon(R.drawable.ic_ui_check, kind)

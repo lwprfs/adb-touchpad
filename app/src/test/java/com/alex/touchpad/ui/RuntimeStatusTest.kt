@@ -16,7 +16,6 @@ import org.junit.Test
 
 class RuntimeStatusTest {
 
-    /** A healthy, stopped, connected device in Touchpad (window) mode. */
     private fun status(
         accessibilityEnabled: Boolean = true,
         accessibilityRunning: Boolean = true,
@@ -141,7 +140,6 @@ class RuntimeStatusTest {
 
     @Test
     fun modeChangedWhileServiceRunning_isStartingUntilNewModeAttached() {
-        // Attached as fullscreen, user selected touchpad: not active until the service re-attached in the new mode.
         val switching = running(windowMode = true, attachedMode = false).runtimeStatus(false)
         assertEquals(RuntimePhase.STARTING, switching.phase)
         assertEquals(RuntimeReason.SWITCHING_MODE, switching.reason)

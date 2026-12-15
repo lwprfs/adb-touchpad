@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Result line shown under a setup action (pairing / connect / daemon). */
 data class ActionResult(val kind: BadgeKind, val message: String)
 
 data class PairingUiState(
@@ -27,7 +26,6 @@ data class PairingUiState(
     @StringRes val portError: Int? = null,
     @StringRes val codeError: Int? = null,
     val result: ActionResult? = null,
-    /** Bumped after a successful pairing so the UI clears the (now invalid) code field once. */
     val successCounter: Int = 0,
 )
 
@@ -62,7 +60,6 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = SetupUiState(monitor.read(), pairing.value, backend.value, completedFlag.value),
     )
 
-    /** Validates the inputs and, if valid, runs the existing wireless-debugging pairing. */
     fun pair(portText: String, codeText: String) {
         if (pairing.value.inProgress) return
         val validation = SetupValidation.validatePairing(portText, codeText)
@@ -133,7 +130,6 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Called by "Continue to Home"; only valid while the live status still satisfies every requirement. */
     fun markSetupComplete(): Boolean {
         if (!monitor.read().setupComplete) return false
         uiPrefs.setupCompleted = true

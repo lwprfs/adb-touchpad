@@ -31,7 +31,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.launch
 
-/** Dashboard: overall status, setup warning, mode selection and Start/Stop. */
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
     private val viewModel: HomeViewModel by viewModels()
@@ -157,7 +156,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         val selectedLabel = modeName(state.mode)
         val runningLabel = modeName(state.runningMode)
 
-        // One status, derived once: header badge, status card, action and progress all come from `runtime`.
         val look = lookFor(runtime)
         val title = getString(runtime.titleRes)
         val description = getString(runtime.descriptionRes, runtime.descriptionArg ?: runningLabel)
@@ -171,7 +169,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         statusAction.isVisible = runtime.fix != null
         runtime.fix?.let { statusAction.setText(it.labelRes) }
 
-        // Warning card: the same issue list the diagnostics sheet shows.
         val attention = status.attentionIssues
         warningCard.isVisible = attention.isNotEmpty()
         if (attention.isNotEmpty()) {
@@ -183,14 +180,12 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             )
         }
 
-        // Mode selection: locked for as long as any session exists (also while starting/stopping).
         modeFullscreen.setModeSelected(state.mode == OperatingMode.FULLSCREEN)
         modeTouchpad.setModeSelected(state.mode == OperatingMode.TOUCHPAD)
         modeFullscreen.isEnabled = !session
         modeTouchpad.isEnabled = !session
         modeLockedHint.isVisible = session
 
-        // Start / stop
         startButton.isVisible = !session
         stopButton.isVisible = session
         stopButton.isEnabled = phase != RuntimePhase.STOPPING
@@ -207,7 +202,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             startHint.setText(R.string.home_start_blocked_hint)
         }
 
-        // Session card: "active" styling only when the resolved phase is ACTIVE; otherwise the real phase.
         activeCard.isVisible = session
         if (session) {
             activeCard.setLeadingIcon(
@@ -224,7 +218,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
             resetPadButton.isVisible = state.runningMode == OperatingMode.TOUCHPAD
         }
 
-        // Quick info: separate facts, each with text (not only colour).
         val expectedRunning = session
         infoConnection.setBadge(
             when {
@@ -276,7 +269,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 
-    /** Semantic colour + icon per phase. Green (SUCCESS) is used only for ACTIVE. */
     private fun lookFor(runtime: RuntimeStatus): StatusLook = when (runtime.phase) {
         RuntimePhase.CHECKING -> StatusLook(R.drawable.ic_ui_clock, BadgeKind.PENDING)
         RuntimePhase.SETUP_REQUIRED -> StatusLook(R.drawable.ic_ui_warning, BadgeKind.WARNING)

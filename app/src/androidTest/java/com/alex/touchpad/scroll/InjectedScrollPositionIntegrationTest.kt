@@ -108,7 +108,6 @@ class InjectedScrollPositionIntegrationTest {
         container: com.alex.touchpad.core.AppContainer,
     ) {
         val (centerX, centerY) = settingsScrollViewCenterOnScreen()
-        // Rebase pointer to top-left first, then place it over the settings ScrollView.
         repeat(3) {
             container.actionRouter.route(InputAction.MoveBy(-6_000, -6_000))
             delay(12)

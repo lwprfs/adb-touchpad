@@ -3,7 +3,6 @@ package com.alex.touchpad.service
 import android.content.Context
 import android.content.SharedPreferences
 
-/** User choices for the floating touchpad: button order, hidden buttons and auto-vanish. */
 object NavLayout {
     private const val ORDER = "order"
     private const val HIDDEN = "hidden"
@@ -12,7 +11,6 @@ object NavLayout {
     fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences("touchpad_layout", Context.MODE_PRIVATE)
 
-    /** All actions of a category in the user's order (new actions go last). */
     fun ordered(context: Context, category: NavCategory): List<NavAction> {
         val saved = prefs(context).getString(ORDER, "").orEmpty().split(',')
         return NavAction.forCategory(category).sortedBy { saved.indexOf(it.name).let { i -> if (i < 0) Int.MAX_VALUE else i } }

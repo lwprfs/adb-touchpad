@@ -20,7 +20,6 @@ data class UpdateInfo(
     val versionCode: Int,
     val notes: String,
     val downloadUrl: String,
-    /** CI artifacts arrive as a zip with the APK inside. */
     val zipped: Boolean,
 ) {
     val isNewer: Boolean get() = versionCode > BuildConfig.VERSION_CODE
@@ -31,7 +30,6 @@ object AppUpdater {
     private const val CI_WORKFLOW = "build-release.yml"
     private val VERSION = Regex("""(\d+\.\d+\.\d+-[a-z]+\+(\d{8}))""")
 
-    /** Latest build on [channel]; throws IOException with a readable message. */
     suspend fun check(channel: UpdateChannel): UpdateInfo = withContext(Dispatchers.IO) {
         when (channel) {
             UpdateChannel.STABLE -> latestRelease()
@@ -81,7 +79,6 @@ object AppUpdater {
         throw IOException("The latest CI run has no usable APK")
     }
 
-    /** Follows redirects by hand so the token is only ever sent to api.github.com. */
     private fun open(url: String, accept: String): HttpURLConnection {
         var current = URL(url)
         repeat(5) {
@@ -166,7 +163,6 @@ object AppUpdater {
         throw IOException("No APK inside the CI artifact")
     }
 
-    /** Streams the APK into `pm install` through Shizuku. Android restarts the app on success. */
     suspend fun installWithShizuku(apk: File) = withContext(Dispatchers.IO) {
         if (!ShizukuShell.isReady()) throw IOException("Shizuku is not running or permission is not granted")
         val process = ShizukuShell.newRemoteProcess("exec 2>&1\npm install -r -S ${apk.length()}")

@@ -120,7 +120,6 @@ class TouchInteractionCaptureController(
     @Volatile
     private var imeBoundsInScreen: Rect? = null
 
-    /** Keeps touchpad-mode actions in order while the overlay steps aside for the mouse. */
     private val mouseQueue = Channel<InputAction>(Channel.UNLIMITED)
 
     private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -133,7 +132,6 @@ class TouchInteractionCaptureController(
                     action is InputAction.ScrollBy && (action.dx != 0 || action.dy != 0) -> LandingKind.SCROLL
                     else -> LandingKind.NONE
                 }
-                // After teardown nothing may press or scroll anything any more; releases still go through.
                 if (kind != LandingKind.NONE && !enabled) continue
                 if (kind != LandingKind.NONE) {
                     val (cursorX, cursorY) = cursorStateStore.snapshot()
@@ -152,7 +150,6 @@ class TouchInteractionCaptureController(
             is InputAction.ButtonUp -> windowController?.isLatched(action.button) == true
             else -> false
         }
-        // A pad tap must not release a button the user has locked down.
         if (latched) return
         if (windowModeActive) mouseQueue.trySend(action) else actionRouter.route(action)
     }
@@ -262,7 +259,6 @@ class TouchInteractionCaptureController(
             if (wantWindowMode == windowModeActive) {
                 return true
             }
-            // Mode switched while running: tear down the old mode silently and start the new one.
             teardown(silent = true)
         }
 
@@ -272,8 +268,6 @@ class TouchInteractionCaptureController(
                 windowController = window
                 windowModeActive = true
                 window.show()
-                // The pad window is built by a Main.immediate collector, so it may not be attached yet when
-                // show() returns. Verify a moment later instead of failing the start here.
                 uiScope.launch {
                     delay(ATTACH_VERIFY_MS)
                     if (enabled && windowModeActive && windowController?.isAttached() == false) {
@@ -329,8 +323,6 @@ class TouchInteractionCaptureController(
             runCatching { currentController.unregisterCallback(callback) }
                 .onFailure { error -> Log.w(TAG, "Failed to unregister TouchInteraction callback", error) }
         }
-        // Abort any gesture the engine still holds (hold-drag, drag inertia) and release the buttons *before*
-        // the window goes away, so a left/right button can never stay pressed after stop or a mode switch.
         if (enabled) {
             routeDirect(touchpadEngine.cancelGesture())
         }
@@ -359,7 +351,6 @@ class TouchInteractionCaptureController(
         }
     }
 
-    /** Releases everything for good (service destroyed): disables capture and stops all coroutines. */
     fun release() {
         teardown(silent = true)
         mouseQueue.close()
@@ -368,7 +359,6 @@ class TouchInteractionCaptureController(
         dispatchScope.cancel()
     }
 
-    /** Sends engine output straight to the backend (no overlay hop): used only while tearing down. */
     private fun routeDirect(actions: List<InputAction>) {
         actions.forEach { action ->
             if (action is InputAction.ButtonUp || action is InputAction.ScrollBy) actionRouter.route(action)
@@ -841,17 +831,12 @@ class TouchInteractionCaptureController(
         val touchX = event.getX(0).toInt()
         val touchY = event.getY(0).toInt()
 
-        // Intentionally ignore status bar/top inset; pass through nav bar only.
         val inBottomNav = navInsets.bottom > 0 && touchY >= (displayHeight - navInsets.bottom)
         val inLeftNav = navInsets.left > 0 && touchX <= navInsets.left
         val inRightNav = navInsets.right > 0 && touchX >= (displayWidth - navInsets.right)
         return inBottomNav || inLeftNav || inRightNav
     }
 
-    /**
-     * Fullscreen mode only: touches that start inside the user-configured side strips are handed
-     * back to the system so those parts of the screen keep working with normal touch.
-     */
     private fun shouldDelegateKeepZoneTouch(event: MotionEvent): Boolean {
         if (!settingsRepository.keepEdgesEnabled.value) {
             return false
@@ -870,7 +855,6 @@ class TouchInteractionCaptureController(
         } else {
             settingsRepository.keepZonesPortrait.value
         }
-        // Percentages are relative to the axis of each edge; pairs are shrunk so >= 10% always stays mouse-controlled.
         var left = width * zones.left / 100f
         var right = width * zones.right / 100f
         var top = height * zones.top / 100f

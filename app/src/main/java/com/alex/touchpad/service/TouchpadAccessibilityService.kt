@@ -291,7 +291,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         screenOffReceiverRegistered = false
     }
 
-    /** Best effort: OEM power menus use different class names, so match a few well-known fragments. */
     private fun maybeStopForPowerMenu(event: AccessibilityEvent) {
         val packageName = event.packageName?.toString().orEmpty()
         if (packageName != SYSTEM_UI_PACKAGE) {
@@ -304,10 +303,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         }
     }
 
-    /**
-     * Power button pressed once (screen off) or held (power menu): stop touch capture so the phone is
-     * never left with a hidden capture layer. Controlled by the "stop on power button" setting.
-     */
     private fun stopRuntimeForPowerButton(reason: String) {
         val container = appContainer ?: return
         val allowed = when (reason) {
@@ -335,7 +330,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Stops capture, releases input and disconnects ADB; nothing restarts it automatically afterwards. */
     fun emergencyStop(reason: String = "emergency") {
         val container = appContainer ?: return
         Log.i(TAG, "Emergency stop reason=$reason")
@@ -346,7 +340,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         container.sessionManager.disconnect()
     }
 
-    /** Used by the Quick Settings tile. Returns true when capture is active after the call. */
     fun toggleCaptureFromTile(): Boolean {
         val container = appContainer ?: return false
         val active = container.overlayDesired.value || container.overlayAttached.value
@@ -366,10 +359,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         return true
     }
 
-    /**
-     * "Keep mouse service enabled": remember that capture was on, and turn it back on when the ADB session
-     * returns after a temporary drop. An explicit stop (capture turned off while still connected) clears it.
-     */
     private fun startRestoreTracking(container: AppContainer) {
         restoreJobs.forEach { it.cancel() }
         restoreJobs = listOf(
@@ -403,7 +392,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         )
     }
 
-    /** Keeps the foreground notification only while needed unless "keep service enabled" is on. */
     private fun refreshForegroundState() {
         val container = appContainer ?: return
         val needed = container.settingsRepository.keepServiceEnabled.value ||
@@ -485,7 +473,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
         if (shouldEnable) {
             val touchController = touchInteractionCaptureController
             if (touchController != null) {
-                // Floating-window mode must NOT use touch-exploration capture, otherwise the whole screen is blocked.
                 updateServiceFlags(captureEnabled = !container.settingsRepository.touchpadWindowModeEnabled.value)
                 val touchInteractionEnabled = touchController.enable()
                 container.captureWindowMode.value =

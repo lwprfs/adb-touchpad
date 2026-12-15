@@ -7,13 +7,11 @@ import org.junit.Test
 
 class TouchRoutingTest {
 
-    // ---- GestureOwnership -------------------------------------------------------------------
-
     @Test
     fun touchInsidePad_isOwnedByPad_forTheWholeGesture() {
         val g = GestureOwnership()
         assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.DOWN, TouchOwner.PAD))
-        assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.MOVE, TouchOwner.OUTSIDE)) // area argument is ignored after DOWN
+        assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.MOVE, TouchOwner.OUTSIDE))
         assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.POINTER_DOWN, TouchOwner.OUTSIDE))
         assertEquals(2, g.pointerCount)
         assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.POINTER_UP, TouchOwner.OUTSIDE))
@@ -25,7 +23,6 @@ class TouchRoutingTest {
     fun gestureStartedOutside_isNeverCapturedByPad_evenIfItMovesOntoIt() {
         val g = GestureOwnership()
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.DOWN, TouchOwner.OUTSIDE))
-        // Later events claim "PAD" area but ownership was decided at DOWN.
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.MOVE, TouchOwner.PAD))
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.POINTER_DOWN, TouchOwner.PAD))
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.UP, TouchOwner.PAD))
@@ -54,19 +51,16 @@ class TouchRoutingTest {
         assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.CANCEL, TouchOwner.PAD))
         assertFalse(g.isActive)
         assertEquals(0, g.pointerCount)
-        assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.MOVE, TouchOwner.PAD)) // stale event after cancel
+        assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.MOVE, TouchOwner.PAD))
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.DOWN, TouchOwner.OUTSIDE))
     }
 
     @Test
     fun toolboxDismissTouch_isConsumedWholly_notForwardedToPadOrApp() {
         val g = GestureOwnership()
-        // Toolbox was open at DOWN: the whole gesture only dismisses it.
         assertEquals(TouchOwner.CONSUMED, g.onPhase(TouchPhase.DOWN, TouchOwner.CONSUMED))
-        // The toolbox is closed by now, but the gesture stays consumed and never becomes a pad gesture.
         assertEquals(TouchOwner.CONSUMED, g.onPhase(TouchPhase.MOVE, TouchOwner.PAD))
         assertEquals(TouchOwner.CONSUMED, g.onPhase(TouchPhase.UP, TouchOwner.PAD))
-        // The next touch is a normal pad gesture again.
         assertEquals(TouchOwner.PAD, g.onPhase(TouchPhase.DOWN, TouchOwner.PAD))
     }
 
@@ -77,8 +71,6 @@ class TouchRoutingTest {
         assertEquals(TouchOwner.OUTSIDE, g.onPhase(TouchPhase.DOWN, TouchOwner.OUTSIDE))
         assertEquals(1, g.pointerCount)
     }
-
-    // ---- PassThroughPolicy ------------------------------------------------------------------
 
     private val pad = HitRect(100, 1000, 700, 1500)
     private val toolbox = HitRect(100, 700, 700, 900)
@@ -117,14 +109,12 @@ class TouchRoutingTest {
 
     @Test
     fun scrollWhilePadFingersDown_doesNotMakePadUntouchable() {
-        // Otherwise a second finger of a two-finger scroll would fall through to the app.
         assertFalse(PassThroughPolicy.needed(LandingKind.SCROLL, 300f, 1200f, listOf(pad), false, 2))
         assertTrue(PassThroughPolicy.needed(LandingKind.SCROLL, 300f, 1200f, listOf(pad), false, 0))
     }
 
     @Test
     fun clickWhileHoldDragFingerDown_stillGetsThrough() {
-        // Hold-to-drag presses the left button while the finger is on the pad.
         assertTrue(PassThroughPolicy.needed(LandingKind.BUTTON, 300f, 1200f, listOf(pad), false, 1))
     }
 
@@ -132,8 +122,6 @@ class TouchRoutingTest {
     fun unknownCursor_isTreatedAsOverWindow() {
         assertTrue(PassThroughPolicy.needed(LandingKind.BUTTON, Float.NaN, Float.NaN, listOf(pad), false, 0))
     }
-
-    // ---- PassThroughGate --------------------------------------------------------------------
 
     @Test
     fun gate_restoreAfterArm_makesTouchableAgain() {
@@ -151,7 +139,7 @@ class TouchRoutingTest {
         val first = gate.arm()
         val second = gate.arm()
         assertFalse(second.changed)
-        assertFalse(gate.restore(first.token, first.generation)) // superseded timer
+        assertFalse(gate.restore(first.token, first.generation))
         assertTrue(gate.active)
         assertTrue(gate.restore(second.token, second.generation))
     }
@@ -160,11 +148,11 @@ class TouchRoutingTest {
     fun gate_oldCallbackCannotCorruptRebuiltWindow() {
         val gate = PassThroughGate()
         val old = gate.arm()
-        gate.invalidate() // window rebuilt / removed / service stopped
+        gate.invalidate()
         assertFalse(gate.active)
-        val fresh = gate.arm() // new window gets its own pass-through
+        val fresh = gate.arm()
         assertTrue(fresh.changed)
-        assertFalse(gate.restore(old.token, old.generation)) // stale timer is a no-op
+        assertFalse(gate.restore(old.token, old.generation))
         assertTrue(gate.active)
         assertTrue(gate.restore(fresh.token, fresh.generation))
     }

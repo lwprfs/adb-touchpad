@@ -17,7 +17,6 @@ import androidx.core.widget.ImageViewCompat
 import com.alex.touchpad.R
 import com.google.android.material.card.MaterialCardView
 
-/** A big selectable card used to choose the operating mode. Selection is shown by colour, stroke and a check. */
 class ModeSelectionCard @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,

@@ -2,11 +2,6 @@ package com.alex.touchpad.ui
 
 import android.content.Context
 
-/**
- * UI-only persistence. Setup completion is a convenience hint for the first screen to show; the real
- * state of the device is always re-validated live (see SystemStatusMonitor), so a stale flag can
- * never hide a broken configuration.
- */
 class UiPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 

@@ -11,7 +11,6 @@ import com.alex.touchpad.service.NavCategory
 import com.alex.touchpad.service.NavLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-/** Show, hide and reorder the floating touchpad's buttons. Changes apply immediately. */
 object TouchpadCustomizeDialog {
     fun show(context: Context) {
         val pad = (16 * context.resources.displayMetrics.density).toInt()

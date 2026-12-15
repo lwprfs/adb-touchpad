@@ -1886,7 +1886,6 @@ class OnDeviceAdbCommandExecutor(
     }
 
     private suspend fun ensureAdbBinary(): File? = binaryMutex.withLock {
-        // Preferred path: packaged native library directories are executable on Android.
         val packagedExec = findBundledAdbBinary()
         if (packagedExec != null) {
             _status.value = _status.value.copy(
@@ -2084,7 +2083,6 @@ class OnDeviceAdbCommandExecutor(
         const val HID_REL_AXIS_MAX = 127
         const val HID_REGISTER_DELAY_MS = 40
         const val HID_CLICK_GAP_MS = 8
-        // TouchpadEngine emits ScrollBy values in command units (currently 10 units per 1 finger px).
         const val SCROLL_COMMAND_UNITS_PER_PIXEL = 10f
         const val DEFAULT_SCROLL_PIXELS_PER_STEP = 40f
         const val MIN_SCROLL_PIXELS_PER_STEP = 1f
@@ -2154,45 +2152,45 @@ class OnDeviceAdbCommandExecutor(
             "x86",
         )
         val HID_MOUSE_DESCRIPTOR = listOf(
-            0x05, 0x01, // Usage Page (Generic Desktop)
-            0x09, 0x02, // Usage (Mouse)
-            0xA1, 0x01, // Collection (Application)
-            0x09, 0x01, // Usage (Pointer)
-            0xA1, 0x00, // Collection (Physical)
+            0x05, 0x01,
+            0x09, 0x02,
+            0xA1, 0x01,
+            0x09, 0x01,
+            0xA1, 0x00,
 
-            0x05, 0x09, // Usage Page (Button)
-            0x19, 0x01, // Usage Minimum (1)
-            0x29, 0x03, // Usage Maximum (3)
-            0x15, 0x00, // Logical Minimum (0)
-            0x25, 0x01, // Logical Maximum (1)
-            0x95, 0x03, // Report Count (3)
-            0x75, 0x01, // Report Size (1)
-            0x81, 0x02, // Input (Data,Var,Abs)
+            0x05, 0x09,
+            0x19, 0x01,
+            0x29, 0x03,
+            0x15, 0x00,
+            0x25, 0x01,
+            0x95, 0x03,
+            0x75, 0x01,
+            0x81, 0x02,
 
-            0x95, 0x01, // Report Count (1)
-            0x75, 0x05, // Report Size (5)
-            0x81, 0x01, // Input (Const,Array,Abs)
+            0x95, 0x01,
+            0x75, 0x05,
+            0x81, 0x01,
 
-            0x05, 0x01, // Usage Page (Generic Desktop)
-            0x09, 0x30, // Usage (X)
-            0x09, 0x31, // Usage (Y)
-            0x09, 0x38, // Usage (Wheel)
-            0x15, 0x81, // Logical Minimum (-127)
-            0x25, 0x7F, // Logical Maximum (127)
-            0x75, 0x08, // Report Size (8)
-            0x95, 0x03, // Report Count (3)
-            0x81, 0x06, // Input (Data,Var,Rel)
+            0x05, 0x01,
+            0x09, 0x30,
+            0x09, 0x31,
+            0x09, 0x38,
+            0x15, 0x81,
+            0x25, 0x7F,
+            0x75, 0x08,
+            0x95, 0x03,
+            0x81, 0x06,
 
-            0x05, 0x0C, // Usage Page (Consumer)
-            0x0A, 0x38, 0x02, // Usage (AC Pan)
-            0x15, 0x81, // Logical Minimum (-127)
-            0x25, 0x7F, // Logical Maximum (127)
-            0x75, 0x08, // Report Size (8)
-            0x95, 0x01, // Report Count (1)
-            0x81, 0x06, // Input (Data,Var,Rel)
+            0x05, 0x0C,
+            0x0A, 0x38, 0x02,
+            0x15, 0x81,
+            0x25, 0x7F,
+            0x75, 0x08,
+            0x95, 0x01,
+            0x81, 0x06,
 
-            0xC0, // End Collection
-            0xC0, // End Collection
+            0xC0,
+            0xC0,
         ).map { it and 0xFF }
 
     }

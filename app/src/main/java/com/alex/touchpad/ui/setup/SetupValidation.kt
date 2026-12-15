@@ -3,7 +3,6 @@ package com.alex.touchpad.ui.setup
 import androidx.annotation.StringRes
 import com.alex.touchpad.R
 
-/** Input validation for the wireless-debugging pairing form. */
 object SetupValidation {
     const val PAIRING_CODE_LENGTH = 6
     const val MIN_PORT = 1

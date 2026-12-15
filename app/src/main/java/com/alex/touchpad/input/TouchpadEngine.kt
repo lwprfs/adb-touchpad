@@ -58,14 +58,12 @@ class TouchpadEngine(
     private var suppressUntilAllUp = false
     private var twoFingerLongPressFired = false
 
-    /** Scroll-strip (mouse wheel widget) support: vertical drag deltas in px. */
     fun onScrollStripBegin(): List<InputAction> = synchronized(stateLock) {
         resetScrollMotionState()
         emptyList()
     }
 
     fun onScrollStripMove(rawDx: Float, rawDy: Float, eventTimeMs: Long, inverted: Boolean): List<InputAction> = synchronized(stateLock) {
-        // buildScrollActions uses the two-finger vertical sign; flip it for an inverted strip.
         val dy = if (inverted) -rawDy else rawDy
         buildScrollActions(rawDx = rawDx, rawDy = dy, allowHorizontal = abs(rawDx) > 0f, eventTimeMs = eventTimeMs)
     }
@@ -145,10 +143,6 @@ class TouchpadEngine(
         }
     }
 
-    /**
-     * Aborts every gesture in progress (hold-drag, drag inertia, scrolling) and returns the actions that
-     * release anything held. Used on teardown so a left button can never stay pressed.
-     */
     fun cancelGesture(): List<InputAction> = synchronized(stateLock) {
         cancelDragReleaseInertiaIfNeeded() + handleCancel()
     }
@@ -258,7 +252,6 @@ class TouchpadEngine(
             }
         }
 
-        // If one finger remains, anchor pointer-delta tracking to the remaining pointer.
         if (event.pointerCount - 1 == 1) {
             val upIndex = event.actionIndex
             val remainingIndex = if (upIndex == 0) 1 else 0
@@ -327,7 +320,6 @@ class TouchpadEngine(
             }
         }
 
-        // Explicit edge-case behavior: if hold-drag armed but no drag started, consume release with no click.
         if (stateBeforeUp is PrimaryPointerState.HoldArmed) {
             primaryState = PrimaryPointerState.Idle
             clearPendingLeftTap()
@@ -499,7 +491,6 @@ class TouchpadEngine(
         val dragStartSlopPx = settingsRepository.dragStartSlopPx.value
             .coerceAtLeast(MIN_DRAG_START_SLOP_PX)
 
-        // Tap-drag (second tap) should not wait for hold timeout once deliberate movement starts.
         if (tracking.secondTapDragArmed && holdDistancePx >= dragStartSlopPx) {
             primaryState = PrimaryPointerState.Dragging(
                 downX = tracking.downX,
@@ -543,7 +534,6 @@ class TouchpadEngine(
             (event.y - armed.anchorY).toDouble(),
         ).toFloat()
         if (distanceFromAnchorPx < dragStartSlopPx) {
-            // Keep baseline synced while waiting for intentional drag motion.
             lastX = event.x
             lastY = event.y
             return emptyList()
@@ -834,7 +824,6 @@ class TouchpadEngine(
         val withinSlop = moveFromPendingX <= LEFT_DRAG_SECOND_TAP_SLOP_PX &&
             moveFromPendingY <= LEFT_DRAG_SECOND_TAP_SLOP_PX
         if (!withinSlop) {
-            // New tap started elsewhere; don't keep stale tap-drag arming alive.
             clearPendingLeftTap()
             return false
         }
@@ -994,21 +983,17 @@ class TouchpadEngine(
         private const val TAP_SLOP_PX = 60f
         private const val TAP_TIMEOUT_MS = 560L
 
-        // Tap-drag: first tap click, second tap+hold starts drag (libinput/synaptics-style).
         private const val LEFT_DRAG_SECOND_TAP_TIMEOUT_MS = 320L
         private const val LEFT_DRAG_SECOND_TAP_SLOP_PX = 72f
 
-        // Two-finger right click: one two-finger tap (staggered finger-down is allowed).
         private const val TWO_FINGER_TAP_SLOP_PX = 36f
         private const val TWO_FINGER_TAP_TIMEOUT_MS = 260L
         private const val TWO_FINGER_LONG_PRESS_MS = 550L
 
-        // Three-finger tap = middle click, three-finger swipe = system gesture.
         private const val THREE_FINGER_TAP_SLOP_PX = 40f
         private const val THREE_FINGER_TAP_TIMEOUT_MS = 320L
         private const val THREE_FINGER_SWIPE_MIN_PX = 90f
 
-        // Scroll command output is intentionally damped relative to pointer movement.
         private const val SCROLL_GAIN_FACTOR = 0.10f
         private const val SCROLL_OUTPUT_FIXED_POINT = 100f
         private const val AXIS_LOCK_ENABLED = true

@@ -7,7 +7,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.alex.touchpad.R
 
-/** Settings landing page: one card per category. */
 class SettingsOverviewFragment : Fragment(R.layout.fragment_settings_overview) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

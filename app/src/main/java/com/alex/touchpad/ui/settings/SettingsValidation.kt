@@ -5,14 +5,9 @@ import androidx.annotation.StringRes
 import com.alex.touchpad.R
 import java.math.BigDecimal
 
-/**
- * Describes what a numeric text field accepts. Every rule in the catalog mirrors a constraint that
- * already exists in SettingsRepository / the engine; nothing here is an invented limit.
- */
 data class NumberRule(
     val integer: Boolean,
     val min: Double? = null,
-    /** When false the minimum itself is rejected (value must be strictly greater). */
     val minInclusive: Boolean = true,
     val max: Double? = null,
     val unit: String = "",
@@ -25,7 +20,6 @@ sealed interface NumberResult {
 
 object SettingsValidation {
 
-    /** Parses and validates user text. Empty, non-numeric, non-finite and out-of-range input is rejected. */
     fun validate(raw: String?, rule: NumberRule): NumberResult {
         val text = raw?.trim()?.replace(',', '.').orEmpty()
         if (text.isEmpty()) {
@@ -38,7 +32,6 @@ object SettingsValidation {
         if (rule.integer && (text.contains('.') || value != Math.rint(value) || value > Int.MAX_VALUE || value < Int.MIN_VALUE)) {
             return NumberResult.Invalid(R.string.setting_error_not_integer)
         }
-        // Float settings are stored as Float; reject values that overflow it instead of storing Infinity.
         if (!rule.integer && Math.abs(value) > Float.MAX_VALUE) {
             return NumberResult.Invalid(R.string.setting_error_not_number)
         }
@@ -61,7 +54,6 @@ object SettingsValidation {
         return NumberResult.Ok(value)
     }
 
-    /** Short helper line such as "Minimum 0 px" / "1 – 8". */
     fun helperText(context: Context, rule: NumberRule): String {
         val unit = if (rule.unit.isBlank()) "" else " ${rule.unit}"
         val min = rule.min
@@ -77,7 +69,6 @@ object SettingsValidation {
 
     fun format(value: Double): String = format(value as Number)
 
-    /** Renders 1.0 as "1", 0.5 as "0.5" and 1.2f as "1.2" (no float noise, no scientific notation). */
     fun format(value: Number): String {
         val decimal = when (value) {
             is Float -> BigDecimal(value.toString())
@@ -87,8 +78,6 @@ object SettingsValidation {
         val stripped = decimal.stripTrailingZeros()
         return if (stripped.scale() < 0) stripped.setScale(0).toPlainString() else stripped.toPlainString()
     }
-
-    // ---- Import-time validation helpers (same constraints as the UI) -------------------------
 
     fun parseBoolean(raw: String): Boolean? = when (raw.trim().lowercase()) {
         "true", "1", "yes", "on" -> true

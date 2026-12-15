@@ -12,7 +12,6 @@ import androidx.core.graphics.drawable.DrawableCompat
 import com.alex.touchpad.R
 import com.google.android.material.textview.MaterialTextView
 
-/** Every visual state a badge can show. Background drawables and colours are shared resources. */
 enum class BadgeKind(
     @DrawableRes val background: Int,
     @ColorRes val foreground: Int,
@@ -33,7 +32,6 @@ enum class BadgeKind(
     EXPERIMENTAL(R.drawable.badge_warning, R.color.badge_warning_fg, R.drawable.ic_ui_lightbulb, R.string.badge_experimental),
     ;
 
-    /** Drawable resource of the circular icon background that matches this kind's colour family. */
     @DrawableRes
     fun discBackground(): Int = when (this) {
         SUCCESS, RECOMMENDED -> R.drawable.bg_icon_circle_success
@@ -46,10 +44,6 @@ enum class BadgeKind(
     }
 }
 
-/**
- * A pill-shaped status label. Background, text colour and leading vector icon all come from [BadgeKind],
- * so the same drawables are reused everywhere (no per-screen colour logic and no emoji).
- */
 class StatusBadge @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -69,7 +63,6 @@ class StatusBadge @JvmOverloads constructor(
         setBadge(BadgeKind.NEUTRAL, text?.toString())
     }
 
-    /** Shows [newKind]; [label] defaults to the kind's standard wording. */
     fun setBadge(newKind: BadgeKind, label: CharSequence? = null) {
         kind = newKind
         text = label?.takeIf { it.isNotEmpty() } ?: context.getString(newKind.defaultLabel)

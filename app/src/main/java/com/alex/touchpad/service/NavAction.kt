@@ -14,7 +14,6 @@ enum class NavCategory(@StringRes val labelRes: Int) {
     SYSTEM(R.string.nav_category_system),
 }
 
-/** Buttons shown in the bottom bar of the floating touchpad window. */
 enum class NavAction(
     val category: NavCategory,
     @DrawableRes val iconRes: Int,

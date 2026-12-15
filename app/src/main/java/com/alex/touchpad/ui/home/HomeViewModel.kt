@@ -37,19 +37,15 @@ data class HomeUiState(
     val starting: Boolean,
     val summary: TouchpadSummary,
 ) {
-    /** The single derived status every Home surface renders from. */
     val runtime: RuntimeStatus get() = status.runtimeStatus(starting)
 
-    /** The selected mode (what the user picked); [runningMode] is what is really attached. */
     val mode: OperatingMode get() = status.operatingMode
     val runningMode: OperatingMode get() = status.runningMode
 
-    /** A capture session exists (requested and/or attached): Stop is offered and the mode is locked. */
     val captureActive: Boolean get() = status.captureRequested
 }
 
 sealed interface HomeEvent {
-    /** Start was pressed but mandatory requirements are missing: show the diagnostics. */
     data object ShowDiagnostics : HomeEvent
 
     data class Message(@StringRes val resId: Int) : HomeEvent
@@ -102,7 +98,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         ),
     )
 
-    /** Switches between fullscreen mouse and floating touchpad. The accessibility service reacts to the setting. */
     fun selectMode(mode: OperatingMode) {
         if (uiState.value.captureActive) {
             return
@@ -119,7 +114,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (starting.value) {
             return
         }
-        // Re-read at press time: the displayed state may be up to a second old.
         if (monitor.read().blockingIssues.isNotEmpty()) {
             events.trySend(HomeEvent.ShowDiagnostics)
             return

@@ -13,10 +13,6 @@ import com.alex.touchpad.settings.EdgeZones
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Settings-only screen preview. Amber strips are the edges that keep normal touch; the blue centre is
- * mouse-controlled. This view is never drawn over other apps.
- */
 class SideZoneEditorView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -59,7 +55,6 @@ class SideZoneEditorView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Share of the screen that stays under mouse control with the current strips (0..100). */
     fun mouseAreaPercent(): Int {
         val fx = (1f - (zones.left + zones.right) / 100f).coerceIn(0f, 1f)
         val fy = (1f - (zones.top + zones.bottom) / 100f).coerceIn(0f, 1f)

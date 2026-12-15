@@ -164,7 +164,6 @@ class AdbProcessManager(private val context: Context) {
     }
 
     suspend fun ensureAdbBinary(): File? = binaryMutex.withLock {
-        // Preferred path: packaged native library directories are executable on Android.
         val packagedExec = findBundledAdbBinary()
         if (packagedExec != null) {
             return packagedExec
@@ -321,7 +320,7 @@ class AdbProcessManager(private val context: Context) {
     companion object {
         private const val TAG = "AdbProcessManager"
         private const val LIBADB_EXEC_NAME = "libadbexec.so"
-        
+
         const val PROCESS_TIMEOUT_EXIT_CODE = -2
         const val PROCESS_TIMEOUT_SHELL_MS = 700L
         const val PROCESS_TIMEOUT_PAIR_MS = 6_000L

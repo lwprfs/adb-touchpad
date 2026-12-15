@@ -88,7 +88,6 @@ class EdgeScrollRouter(
         }
 
         val scrollDx = (rawScrollDx.toFloat() * scrollUnitsPerPixel * horizontalDirection).toInt()
-        // Match engine convention: finger-up means positive scroll output.
         val scrollDy = ((-rawScrollDy.toFloat()) * scrollUnitsPerPixel).toInt()
 
         return EdgeScrollRoutingResult(

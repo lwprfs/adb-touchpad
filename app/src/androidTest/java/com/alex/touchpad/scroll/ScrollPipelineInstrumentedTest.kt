@@ -149,7 +149,6 @@ class ScrollPipelineInstrumentedTest {
         backend.enqueue(AdbCommand.Scroll(dx = 0, dy = 22, seq = 2L, ts = baseTs + 2))
         backend.enqueue(AdbCommand.Scroll(dx = 0, dy = 33, seq = 3L, ts = baseTs + 3))
 
-        // Let queue accept and merge tail while first send is blocked.
         delay(120)
         releaseFirstSend.complete(Unit)
 
@@ -341,7 +340,6 @@ class ScrollPipelineInstrumentedTest {
         val fullGestureDeltas = mutableListOf<Int>()
         var runningOffsetY = 0
 
-        // Long random walk around center, bounded to keep edge-free validity.
         repeat(explorationSteps) {
             var accepted = false
             var attempts = 0
@@ -365,7 +363,6 @@ class ScrollPipelineInstrumentedTest {
             }
         }
 
-        // Randomized correction back to center (not mirrored replay).
         var correctionSteps = 0
         while (runningOffsetY != 0 && correctionSteps < correctionStepsLimit) {
             val towardCenterSign = if (runningOffsetY > 0) -1 else 1
@@ -516,10 +513,9 @@ class ScrollPipelineInstrumentedTest {
 
         repeat(cycles) { cycle ->
             val direction = if (random.nextBoolean()) 1 else -1
-            val targetDistancePx = 90 + random.nextInt(141) // 90..230
+            val targetDistancePx = 90 + random.nextInt(141)
             var movedOutPx = 0
 
-            // Fast outward flick.
             while (movedOutPx < targetDistancePx) {
                 val step = kotlin.math.min(12 + random.nextInt(19), targetDistancePx - movedOutPx)
                 val dy = direction * step
@@ -544,7 +540,6 @@ class ScrollPipelineInstrumentedTest {
                 }
             }
 
-            // Slow return to center.
             var remainingBackPx = movedOutPx
             while (remainingBackPx > 0) {
                 val step = kotlin.math.min(1 + random.nextInt(4), remainingBackPx)
@@ -664,7 +659,7 @@ class ScrollPipelineInstrumentedTest {
 
         repeat(cycles) { cycle ->
             val direction = if (random.nextBoolean()) 1 else -1
-            val targetDistancePx = 100 + random.nextInt(151) // 100..250
+            val targetDistancePx = 100 + random.nextInt(151)
             var movedOutPx = 0
             var touchY = centerY
             val downTime = eventTime
@@ -679,7 +674,6 @@ class ScrollPipelineInstrumentedTest {
                 y = centerY,
             )
 
-            // Fast outward flick.
             while (movedOutPx < targetDistancePx) {
                 val step = kotlin.math.min(12 + random.nextInt(21), targetDistancePx - movedOutPx)
                 val dy = direction * step
@@ -704,7 +698,6 @@ class ScrollPipelineInstrumentedTest {
                 }
             }
 
-            // Slow return to center.
             var remainingBackPx = movedOutPx
             while (remainingBackPx > 0) {
                 val step = kotlin.math.min(1 + random.nextInt(4), remainingBackPx)
@@ -1115,7 +1108,6 @@ class ScrollPipelineInstrumentedTest {
 
         val sorted = latenciesMs.sorted()
         val p95 = sorted[((sorted.size - 1) * 95) / 100]
-        // Keep this practical and non-flaky for physical devices.
         assertTrue("P95 scroll latency too high: ${p95}ms", p95 < 400L)
 
         scope.cancel()

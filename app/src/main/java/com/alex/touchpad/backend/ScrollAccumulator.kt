@@ -33,7 +33,6 @@ class ScrollAccumulator(
         val commandDxUnits = dx.toFloat()
         val commandDyUnits = dy.toFloat()
         val vWheel = consumeVerticalDiscreteWheel(
-            // Preserve the engine/edge-router vertical sign convention as-is.
             rawDelta = commandDyUnits,
             baseThreshold = verticalUnitsPerStep,
             followupMultiplier = verticalFollowupMultiplier,

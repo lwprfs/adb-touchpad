@@ -43,7 +43,6 @@ class TouchpadEngineTwoFingerRoutingInstrumentedTest {
             actionIndex = 1,
             pointers = listOf(300f to 1200f, 700f to 1200f),
         )
-        // Start two-finger scrolling.
         dispatch(
             engine = engine,
             downTime = downTime,
@@ -53,7 +52,6 @@ class TouchpadEngineTwoFingerRoutingInstrumentedTest {
             pointers = listOf(390f to 1200f, 790f to 1200f),
         )
 
-        // Add third finger.
         dispatch(
             engine = engine,
             downTime = downTime,
@@ -126,7 +124,6 @@ class TouchpadEngineTwoFingerRoutingInstrumentedTest {
             pointers = listOf(390f to 1200f, 790f to 1200f, 950f to 1250f),
         )
 
-        // Drop back from 3 to 2.
         dispatch(
             engine = engine,
             downTime = downTime,
@@ -136,7 +133,6 @@ class TouchpadEngineTwoFingerRoutingInstrumentedTest {
             pointers = listOf(390f to 1200f, 790f to 1200f, 950f to 1250f),
         )
 
-        // First move after 3->2 transition should only re-anchor.
         val reentryActions = dispatch(
             engine = engine,
             downTime = downTime,
@@ -153,7 +149,6 @@ class TouchpadEngineTwoFingerRoutingInstrumentedTest {
             reentryNonZeroScroll,
         )
 
-        // Next deliberate movement may scroll again.
         val resumedActions = dispatch(
             engine = engine,
             downTime = downTime,

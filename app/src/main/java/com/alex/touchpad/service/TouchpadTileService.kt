@@ -4,7 +4,6 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.alex.touchpad.TouchpadApplication
 
-/** Quick Settings tile: a one-tap way to stop (or resume) touch capture without opening the app. */
 class TouchpadTileService : TileService() {
 
     override fun onStartListening() {

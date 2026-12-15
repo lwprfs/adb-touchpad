@@ -15,7 +15,6 @@ import com.alex.touchpad.ui.appContainer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Job
 
-/** One dedicated screen showing only the settings of a single category. */
 class SettingsCategoryFragment : Fragment(R.layout.fragment_settings_category), ConfigIo {
 
     val categoryId: String get() = requireArguments().getString(ARG_CATEGORY).orEmpty()
@@ -69,7 +68,6 @@ class SettingsCategoryFragment : Fragment(R.layout.fragment_settings_category), 
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        // Rotation does not recreate the activity; rebuild so orientation-dependent rows (calibration) update.
         val category = SettingsCatalog.find(categoryId) ?: return
         if (view != null) buildContent(category)
     }
@@ -94,8 +92,6 @@ class SettingsCategoryFragment : Fragment(R.layout.fragment_settings_category), 
         bindJob = null
         super.onDestroyView()
     }
-
-    // ---- ConfigIo -------------------------------------------------------------------------------
 
     override fun exportConfig() {
         val fileName = "adb-touchpad-config-${System.currentTimeMillis()}.ini"

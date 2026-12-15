@@ -18,8 +18,6 @@ internal object AdbAuthKeyManager {
             return true
         }
 
-        // Builds before the public release bundled one shared key. Rotate it once,
-        // then let the packaged adb executable create a per-installation key pair.
         privateKeyFile.delete()
         publicKeyFile.delete()
         generatedMarkerFile.delete()

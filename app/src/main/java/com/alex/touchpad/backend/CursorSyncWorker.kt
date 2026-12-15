@@ -30,7 +30,7 @@ class CursorSyncWorker(
     )
 
     private var syncWorkerJob: Job? = null
-    
+
     @Volatile
     var lastGroundTruthCursor: CursorGroundTruth? = null
         private set
@@ -46,8 +46,7 @@ class CursorSyncWorker(
 
     private val _edgeHighlightState = MutableStateFlow(EdgeHighlightState.NONE)
     val edgeHighlightState: StateFlow<EdgeHighlightState> = _edgeHighlightState.asStateFlow()
-    
-    // We instantiate EdgeScrollRouter purely for highlight tracking inside the sync worker to mimic original functionality
+
     private val edgeScrollRouter = EdgeScrollRouter(scrollUnitsPerPixel = 10f)
 
     init {
@@ -288,7 +287,7 @@ class CursorSyncWorker(
         const val ROUTING_GROUND_TRUTH_STALE_GRACE_MS = 60L
         const val DISPLAY_SIZE_REFRESH_INTERVAL_MS = 2_500L
         const val EDGE_HIGHLIGHT_THICKNESS_PX = 28f
-        
+
         const val FIXED_TARGET_SERIAL = "127.0.0.1:5555"
 
         const val FAST_POINTER_DUMPSYS_COMMAND =

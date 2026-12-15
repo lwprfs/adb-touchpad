@@ -33,7 +33,6 @@ class EdgeScrollFullCycleIntegrationTest {
         container.autoConnectEnabled.value = true
         container.overlayDesired.value = true
 
-        // Keep the path deterministic and sensitive enough for device-side verification.
         container.settingsRepository.setOneFingerEdgeScrollEnabled(true)
         container.settingsRepository.setEdgeCornerDeadzonePx(0f)
         container.settingsRepository.setEdgeScrollRepeatDelayMs(0)
@@ -120,7 +119,6 @@ class EdgeScrollFullCycleIntegrationTest {
         }
         val strokeX = scenario.leftCenterX().toFloat()
 
-        // Move cursor into the selected vertical edge using touch input only.
         repeat(MOVE_TO_EDGE_STROKES) {
             injectOneFingerStroke(
                 startX = strokeX,

@@ -9,7 +9,6 @@ class SettingsSection(
     val items: List<SettingItem>,
 )
 
-/** One entry of the settings overview; opens a dedicated screen listing its [sections]. */
 class SettingsCategory(
     val id: String,
     @StringRes val titleRes: Int,
@@ -17,6 +16,5 @@ class SettingsCategory(
     @DrawableRes val iconRes: Int,
     val sections: List<SettingsSection>,
 ) {
-    /** Number of individual settings, for the badge on the overview card. */
     val settingCount: Int get() = sections.sumOf { section -> section.items.count { it.countsAsSetting } }
 }

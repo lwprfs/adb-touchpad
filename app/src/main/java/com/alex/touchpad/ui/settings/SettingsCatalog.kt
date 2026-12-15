@@ -26,11 +26,6 @@ import rikka.shizuku.Shizuku
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
-/**
- * The single source of truth for what appears in Settings. Every setting that existed in the old
- * tabbed UI is listed here exactly once (the operating-mode switch is shown in both mode categories).
- * Ranges come from SettingsRepository coercions and backend constants, never from guesses.
- */
 object SettingsCatalog {
 
     const val MOUSE = "mouse"
@@ -48,8 +43,6 @@ object SettingsCatalog {
     val categories: List<SettingsCategory> by lazy { buildCategories() }
 
     fun find(id: String): SettingsCategory? = categories.firstOrNull { it.id == id }
-
-    // ---- Requirements -------------------------------------------------------------------------
 
     private val touchpadModeNote = Requirement(
         flow = { it.touchpadWindowModeEnabled },
@@ -73,8 +66,6 @@ object SettingsCatalog {
         blocking = false,
     )
     private val needsQuickToggle = Requirement({ it.quickToggleOverlayEnabled }, "Requires \"Corner overlay toggle\".")
-
-    // ---- Small builders -----------------------------------------------------------------------
 
     private fun sw(
         title: String,
@@ -147,8 +138,6 @@ object SettingsCatalog {
         min = SettingsRepository.MIN_FOLLOWUP_STEP_FACTOR.toDouble(),
         max = SettingsRepository.MAX_FOLLOWUP_STEP_FACTOR.toDouble(),
     )
-
-    // ---- Categories ---------------------------------------------------------------------------
 
     private fun buildCategories(): List<SettingsCategory> = listOf(
         mouseCategory(),
@@ -752,8 +741,6 @@ object SettingsCatalog {
         ),
     )
 
-    // ---- Helpers ------------------------------------------------------------------------------
-
     private fun toast(fragment: Fragment, res: Int) {
         fragment.context?.let { Toast.makeText(it, res, Toast.LENGTH_SHORT).show() }
     }
@@ -769,9 +756,7 @@ object SettingsCatalog {
                 fragment.startActivity(intent)
                 return
             } catch (_: ActivityNotFoundException) {
-                // fall through to next candidate
             } catch (_: SecurityException) {
-                // fall through to next candidate
             }
         }
         toast(fragment, R.string.fix_settings_unavailable)

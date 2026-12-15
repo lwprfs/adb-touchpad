@@ -24,10 +24,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
 
-/**
- * Explains every current problem: what is wrong, why it matters, how to fix it, which Android
- * settings page to open and whether a re-check is needed. Updates live while open.
- */
 class SetupDiagnosticFragment : BottomSheetDialogFragment() {
 
     private val fixes = IssueFixHandler(this, onNavigatedAway = { dismissAllowingStateLoss() })

@@ -37,7 +37,6 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import kotlinx.coroutines.launch
 
-/** Guided setup: compatibility, developer options, pairing, accessibility, backend connection. */
 class SetupFragment : Fragment(R.layout.fragment_setup) {
 
     private val viewModel: SetupViewModel by viewModels()
@@ -141,7 +140,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         shizukuSwitch.setOnCheckedChangeListener { _, checked ->
             ShizukuShell.setEnabled(requireContext(), checked)
             if (checked && ShizukuShell.isRunning() && !ShizukuShell.isReady()) onShizukuButton()
-            // Redraw at once; the status monitor catches up within a second.
             lastState?.let { state ->
                 render(state.copy(status = state.status.copy(shizukuMode = checked, shizukuReady = ShizukuShell.isReady())))
             }
@@ -245,7 +243,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         devCard.isVisible = !shizuku
         pairCard.isVisible = !shizuku
 
-        // ---- Step states -------------------------------------------------------------------
         val compatOk = status.apiSupported && status.abiSupported
         val devOk = status.adbConnected || status.wirelessDebuggingEnabled
         val pairOk = status.effectivePaired == true
@@ -264,7 +261,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
             else -> BadgeKind.WARNING
         }
 
-        // ---- Summary -----------------------------------------------------------------------
         progress.max = steps.size
         progress.setProgressCompat(doneCount, true)
         val complete = status.setupComplete
@@ -282,7 +278,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         continueButton.isVisible = complete
         viewIssuesButton.isVisible = !complete && status.attentionIssues.isNotEmpty()
 
-        // ---- 1. Compatibility --------------------------------------------------------------
         compatCard.setStep(1, stepKind(compatOk))
         compatCard.setBadge(if (compatOk) BadgeKind.SUCCESS else BadgeKind.ERROR, getString(if (compatOk) R.string.badge_supported else R.string.badge_unsupported))
         clearRows(compatRows)
@@ -314,7 +309,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         )
         notificationsButton.isVisible = !status.notificationsGranted
 
-        // ---- 2. Developer options ----------------------------------------------------------
         devCard.setStep(2, stepKind(devOk))
         devCard.setBadge(BadgeKind.REQUIRED)
         clearRows(devRows)
@@ -326,7 +320,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         addRow(devRows, getString(R.string.setup_row_wireless_debugging), wifiState.first, wifiState.second)
         openAboutButton.isVisible = !status.developerOptionsEnabled && !status.adbConnected
 
-        // ---- 3. Pairing --------------------------------------------------------------------
         val pairing = state.pairing
         val pairPending = status.effectivePaired == null
         pairCard.setStep(3, stepKind(pairOk, pairPending))
@@ -356,13 +349,11 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
         }
         if (pairing.successCounter != lastPairSuccessCounter) {
             if (lastPairSuccessCounter >= 0) {
-                // The pairing code is single-use; never leave it in the field after a successful attempt.
                 codeInput.setText("")
             }
             lastPairSuccessCounter = pairing.successCounter
         }
 
-        // ---- 4. Accessibility --------------------------------------------------------------
         a11yCard.setStep(if (status.shizukuMode) 3 else 4, stepKind(a11yOk))
         a11yCard.setBadge(
             if (a11yOk) BadgeKind.SUCCESS else BadgeKind.REQUIRED,
@@ -375,7 +366,6 @@ class SetupFragment : Fragment(R.layout.fragment_setup) {
             ),
         )
 
-        // ---- 5. Backend --------------------------------------------------------------------
         val backend = state.backend
         backendCard.setStep(if (status.shizukuMode) 4 else 5, stepKind(backendOk))
         backendCard.setBadge(

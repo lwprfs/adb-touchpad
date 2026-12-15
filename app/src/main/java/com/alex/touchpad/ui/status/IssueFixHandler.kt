@@ -15,10 +15,6 @@ import com.alex.touchpad.ui.appContainer
 import com.alex.touchpad.ui.navigator
 import kotlinx.coroutines.launch
 
-/**
- * Executes an [IssueFix] on behalf of a fragment. Construct it as a property of the fragment so the
- * notification-permission launcher is registered before the fragment starts.
- */
 class IssueFixHandler(
     private val fragment: Fragment,
     private val onNavigatedAway: () -> Unit = {},
@@ -68,9 +64,7 @@ class IssueFixHandler(
                 fragment.startActivity(intent)
                 return
             } catch (_: ActivityNotFoundException) {
-                // Try the next, more generic, settings screen.
             } catch (_: SecurityException) {
-                // Same: some OEM builds refuse specific screens.
             }
         }
         Toast.makeText(context, R.string.fix_settings_unavailable, Toast.LENGTH_LONG).show()
@@ -82,7 +76,6 @@ class IssueFixHandler(
     }
 
     private fun Fragment.viewLifecycleOwnerLiveScopeLaunch(block: suspend () -> Unit) {
-        // Use the activity scope so a fix started from a dialog still finishes after the dialog closes.
         requireActivity().lifecycleScope.launch { block() }
     }
 }

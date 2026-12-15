@@ -3,20 +3,12 @@ package com.alex.touchpad.ui.settings
 import com.alex.touchpad.settings.EdgeZones
 import com.alex.touchpad.settings.SettingsRepository
 
-/**
- * Imports the INI format produced by SettingsRepository.exportCurrentConfigAsIni().
- *
- * Every value is validated with the same limits as the Settings UI. Invalid values are rejected
- * (and reported), unknown keys are skipped, and nothing can throw into the caller. Device-specific
- * cursor calibration is intentionally never imported.
- */
 object ConfigImporter {
 
     data class Result(
         val applied: Int,
         val rejected: List<String>,
         val unknown: Int,
-        /** False when the file did not contain a single recognisable setting. */
         val recognised: Boolean,
     )
 
@@ -88,13 +80,11 @@ object ConfigImporter {
             }
         }
 
-        // pointer
         float("pointer.speed_multiplier", positiveFloat) { repo.setSpeedMultiplier(it) }
         bool("pointer.mouse_acceleration_enabled") { repo.setMouseAccelerationEnabled(it) }
         int("pointer.hid_move_chunk_size", 1, 127) { repo.setHidMoveChunkSize(it) }
         float("pointer.pointer_move_deadband_px", nonNegativeFloat) { repo.setPointerMoveDeadbandPx(it) }
 
-        // scroll
         float("scroll.vertical_scroll_pixels_per_step", positiveFloat) { repo.setVerticalScrollPixelsPerStep(it) }
         float("scroll.horizontal_scroll_pixels_per_step", positiveFloat) { repo.setHorizontalScrollPixelsPerStep(it) }
         float("scroll.vertical_followup_step_factor", followup) { repo.setVerticalFollowupStepFactor(it) }
@@ -112,7 +102,6 @@ object ConfigImporter {
         bool("scroll.horizontal_edge_scroll_inverted") { repo.setEdgeHorizontalScrollInverted(it) }
         bool("scroll.vertical_edge_scroll_inverted") { repo.setEdgeVerticalScrollInverted(it) }
 
-        // drag
         bool("drag.tap_to_drag_enabled") { repo.setTapToDragEnabled(it) }
         int("drag.hold_drag_delay_ms", 0) { repo.setHoldDragDelayMs(it) }
         float("drag.drag_start_slop_px", nonNegativeFloat) { repo.setDragStartSlopPx(it) }
@@ -120,7 +109,6 @@ object ConfigImporter {
         int("drag.drag_release_inertia_ms", 0) { repo.setDragFlickKickMs(it) }
         int("drag.double_click_guard_ms", 0) { repo.setDoubleClickGuardMs(it) }
 
-        // haptics
         val hMin = SettingsRepository.HAPTIC_INTENSITY_MIN
         val hMax = SettingsRepository.HAPTIC_INTENSITY_MAX
         int("haptics.touch_contact_intensity", hMin, hMax) { repo.setHapticTouchContactIntensity(it) }
@@ -133,7 +121,6 @@ object ConfigImporter {
         int("haptics.edge_hit_intensity", hMin, hMax) { repo.setHapticEdgeHitIntensity(it) }
         int("haptics.edge_scroll_start_intensity", hMin, hMax) { repo.setHapticEdgeScrollStartIntensity(it) }
 
-        // system
         int("system.sync_interval_ms", 50, 500) { repo.setSyncIntervalMs(it) }
         bool("system.bottom_nav_bar_passthrough_enabled") { repo.setBottomNavBarPassthroughEnabled(it) }
         bool("system.auto_start_on_boot_enabled") { repo.setAutoStartOnBootEnabled(it) }
@@ -141,7 +128,6 @@ object ConfigImporter {
         bool("system.quick_toggle_overlay_enabled") { repo.setQuickToggleOverlayEnabled(it) }
         bool("system.quick_toggle_right_auto_rotate_enabled") { repo.setQuickToggleRightAutoRotateEnabled(it) }
 
-        // touchpad window
         bool("touchpad_window.window_mode_enabled") { repo.setTouchpadWindowModeEnabled(it) }
         int("touchpad_window.window_width_percent", SettingsRepository.WINDOW_SIZE_MIN, 100) { repo.setWindowWidthPercent(it) }
         int("touchpad_window.window_height_percent", SettingsRepository.WINDOW_HEIGHT_MIN, SettingsRepository.WINDOW_HEIGHT_MAX) { repo.setWindowHeightPercent(it) }
@@ -150,7 +136,6 @@ object ConfigImporter {
         bool("touchpad_window.nav_bar_enabled") { repo.setNavBarEnabled(it) }
         bool("touchpad_window.nav_strip_always_visible") { repo.setNavStripAlwaysVisible(it) }
 
-        // gestures
         bool("gestures.tap_to_click_enabled") { repo.setTapToClickEnabled(it) }
         int("gestures.tap_timeout_ms", 100, 1500) { repo.setTapTimeoutMs(it) }
         int("gestures.double_tap_interval_ms", 100, 1000) { repo.setDoubleTapIntervalMs(it) }
@@ -160,13 +145,11 @@ object ConfigImporter {
         bool("gestures.three_finger_tap_enabled") { repo.setThreeFingerTapEnabled(it) }
         bool("gestures.three_finger_swipe_enabled") { repo.setThreeFingerSwipeEnabled(it) }
 
-        // fullscreen edge zones
         bool("fullscreen_edge_zones.keep_edges_enabled") { repo.setKeepEdgesEnabled(it) }
         bool("fullscreen_edge_zones.keep_edges_landscape_enabled") { repo.setKeepEdgesLandscapeEnabled(it) }
         zones("fullscreen_edge_zones.portrait_ltrb_percent", landscape = false)
         zones("fullscreen_edge_zones.landscape_ltrb_percent", landscape = true)
 
-        // service
         bool("service.stop_on_screen_off_enabled") { repo.setStopOnScreenOffEnabled(it) }
         bool("service.hold_power_stop_enabled") { repo.setHoldPowerStopEnabled(it) }
         bool("service.keep_service_enabled") { repo.setKeepServiceEnabled(it) }

@@ -10,7 +10,6 @@ data class EndpointConfig(
     val port: Int = 53535,
 )
 
-/** Percentages (0..[SettingsRepository.KEEP_ZONE_MAX_PERCENT]) of the screen edge that keep normal touch. */
 data class EdgeZones(
     val left: Int = 5,
     val top: Int = 5,
@@ -18,7 +17,6 @@ data class EdgeZones(
     val bottom: Int = 5,
 )
 
-/** Action bound to a three-finger swipe direction. Order is persisted by ordinal; only append. */
 enum class SwipeAction { NONE, HOME, BACK, RECENTS, NOTIFICATIONS }
 
 class SettingsRepository(context: Context) {
@@ -191,7 +189,6 @@ class SettingsRepository(context: Context) {
     )
     val debugOverlayEnabled: StateFlow<Boolean> = _debugOverlayEnabled.asStateFlow()
 
-    // ---- Floating touchpad window, side-keep zones and power-stop settings (applied immediately) ----
     private val _touchpadWindowModeEnabled = MutableStateFlow(prefs.getBoolean(KEY_WINDOW_MODE, true))
     val touchpadWindowModeEnabled: StateFlow<Boolean> = _touchpadWindowModeEnabled.asStateFlow()
     private val _windowPosX = MutableStateFlow(prefs.getInt(KEY_WINDOW_POS_X, -1))
@@ -200,7 +197,6 @@ class SettingsRepository(context: Context) {
     val windowPosY: StateFlow<Int> = _windowPosY.asStateFlow()
     private val _navBarEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_BAR, true))
     val navBarEnabled: StateFlow<Boolean> = _navBarEnabled.asStateFlow()
-    /** Optional always-visible navigation strip under the pad. Off by default: the Toolbox is the normal way in. */
     private val _navStripAlwaysVisible = MutableStateFlow(prefs.getBoolean(KEY_NAV_STRIP_ALWAYS, DEFAULT_NAV_STRIP_ALWAYS))
     val navStripAlwaysVisible: StateFlow<Boolean> = _navStripAlwaysVisible.asStateFlow()
     private val _navCategoryNavigationEnabled = MutableStateFlow(prefs.getBoolean(KEY_NAV_CAT_NAVIGATION, true))
@@ -230,7 +226,6 @@ class SettingsRepository(context: Context) {
     )
     val scrollStripSensitivityPercent: StateFlow<Int> = _scrollStripSensitivityPercent.asStateFlow()
 
-    // ---- gesture switches / timings
     private val _tapToClickEnabled = MutableStateFlow(prefs.getBoolean(KEY_TAP_TO_CLICK, true))
     val tapToClickEnabled: StateFlow<Boolean> = _tapToClickEnabled.asStateFlow()
     private val _tapTimeoutMs = MutableStateFlow(prefs.getInt(KEY_TAP_TIMEOUT_MS, 560).coerceIn(100, 1500))
@@ -256,7 +251,6 @@ class SettingsRepository(context: Context) {
     private val _swipeRightAction = MutableStateFlow(loadSwipe(KEY_SWIPE_RIGHT, SwipeAction.RECENTS))
     val swipeRightAction: StateFlow<SwipeAction> = _swipeRightAction.asStateFlow()
 
-    // ---- fullscreen edge zones (percent of the screen, stored per orientation)
     private val _keepEdgesEnabled = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_ENABLED, false))
     val keepEdgesEnabled: StateFlow<Boolean> = _keepEdgesEnabled.asStateFlow()
     private val _keepEdgesLinked = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_LINKED, true))
@@ -270,7 +264,6 @@ class SettingsRepository(context: Context) {
     private val _keepEdgesLiveApply = MutableStateFlow(prefs.getBoolean(KEY_KEEP_EDGES_LIVE, false))
     val keepEdgesLiveApply: StateFlow<Boolean> = _keepEdgesLiveApply.asStateFlow()
 
-    // ---- service control
     private val _stopOnScreenOffEnabled = MutableStateFlow(
         prefs.getBoolean(KEY_STOP_ON_SCREEN_OFF, prefs.getBoolean(KEY_STOP_ON_POWER_LEGACY, true))
     )
@@ -336,8 +329,6 @@ class SettingsRepository(context: Context) {
     }
 
     fun setEdgeCornerDeadzonePx(value: Float) {
-        // Compatibility shim for stale tests that still reference the old corner-deadzone setting.
-        // Corner edge resolution is now fixed in code, not configurable through persisted settings.
         value.hashCode()
     }
 
@@ -747,7 +738,6 @@ class SettingsRepository(context: Context) {
         if (landscape) _keepZonesLandscape.value = z else _keepZonesPortrait.value = z
     }
 
-    /** Restores every floating-window size setting to its default (position is reset separately). */
     fun resetWindowSize() {
         setWindowWidthPercent(100)
         setWindowHeightPercent(100)

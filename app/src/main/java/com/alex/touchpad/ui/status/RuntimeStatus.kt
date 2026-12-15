@@ -3,33 +3,21 @@ package com.alex.touchpad.ui.status
 import androidx.annotation.StringRes
 import com.alex.touchpad.R
 
-/**
- * The one authoritative, user-facing runtime state. Every status surface on Home (header badge, status card,
- * session card, quick-info rows, warning card, buttons) is rendered from this object so they cannot disagree.
- */
 enum class RuntimePhase {
-    /** Reading the device state; nothing is known yet. */
     CHECKING,
 
-    /** A mandatory prerequisite is missing; see [RuntimeStatus.issue]. */
     SETUP_REQUIRED,
 
-    /** Nothing is running. Prerequisites are met (the backend may or may not be connected yet). */
     STOPPED,
 
-    /** Start was requested but the backend / overlay is not ready, or the mode is being switched. */
     STARTING,
 
-    /** Overlay attached, backend connected, accessibility running and the attached mode is the selected one. */
     ACTIVE,
 
-    /** Capture was started and the overlay is attached, but a required component stopped working. */
     DEGRADED,
 
-    /** A runtime fault or a backend failure. */
     ERROR,
 
-    /** Stop was requested; the overlay is still being torn down. */
     STOPPING,
 }
 
@@ -56,25 +44,14 @@ data class RuntimeStatus(
     val reason: RuntimeReason,
     @StringRes val titleRes: Int,
     @StringRes val descriptionRes: Int,
-    /** Appended to the description via %1$s where the string takes an argument (mode name, backend error). */
     val descriptionArg: String? = null,
-    /** The failed prerequisite behind SETUP_REQUIRED / DEGRADED / ERROR. */
     val issue: IssueId? = null,
-    /** The most useful single action for the user, or null when there is nothing to fix. */
     val fix: IssueFix? = null,
     val showProgress: Boolean = false,
 ) {
-    /** Green is reserved for a state where input capture is really running. */
     val isGreen: Boolean get() = phase == RuntimePhase.ACTIVE
 }
 
-/**
- * Derives [RuntimeStatus] from the raw facts. The facts are deliberately kept apart (they are different things):
- * configured (no blocking issue), permission granted (`accessibilityEnabled`), service running
- * (`accessibilityRunning`), backend connected (`adbConnected`), overlay attached (`overlayAttached`),
- * capture requested (`captureDesired`) and which mode is attached (`captureWindowMode`).
- * "Active" requires all of them to agree.
- */
 fun SystemStatus.runtimeStatus(uiStarting: Boolean): RuntimeStatus {
     val running = captureDesired || overlayAttached
     val blocking = blockingIssues.firstOrNull()
@@ -124,7 +101,6 @@ fun SystemStatus.runtimeStatus(uiStarting: Boolean): RuntimeStatus {
         }
     }
 
-    // A session exists (capture requested and/or overlay attached).
     if (!captureDesired && overlayAttached) {
         return RuntimeStatus(
             RuntimePhase.STOPPING, StatusTone.INFO, RuntimeReason.STOPPING,
@@ -132,7 +108,6 @@ fun SystemStatus.runtimeStatus(uiStarting: Boolean): RuntimeStatus {
         )
     }
 
-    // The service is the thing that attaches the overlay: without it nothing can be active or starting.
     if (!accessibilityOk) {
         val issueId = if (!accessibilityEnabled) IssueId.ACCESSIBILITY_OFF else IssueId.ACCESSIBILITY_NOT_RUNNING
         return RuntimeStatus(
@@ -150,7 +125,6 @@ fun SystemStatus.runtimeStatus(uiStarting: Boolean): RuntimeStatus {
         )
     }
 
-    // desired && attached from here on.
     if (captureWindowMode != null && captureWindowMode != windowMode) {
         return RuntimeStatus(
             RuntimePhase.STARTING, StatusTone.INFO, RuntimeReason.SWITCHING_MODE,

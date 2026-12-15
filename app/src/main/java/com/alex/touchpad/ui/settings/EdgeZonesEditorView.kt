@@ -16,10 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
-/**
- * Fullscreen edge-strip editor (port of the old Fullscreen page logic). Strips are edited as a pending
- * copy per orientation and written on Apply, or immediately when "apply while dragging" is on.
- */
 class EdgeZonesEditorView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -91,7 +87,6 @@ class EdgeZonesEditorView @JvmOverloads constructor(
             refreshUi()
         }
 
-        // Linking changes how many sliders are visible and snaps all sides to the left value.
         repo.keepEdgesLinked.onEach { linked ->
             if (linked) {
                 val v = currentPending().left
@@ -99,7 +94,6 @@ class EdgeZonesEditorView @JvmOverloads constructor(
             }
             refreshUi()
         }.launchIn(scope)
-        // Zones changed elsewhere (reset all, import, other screen): follow them if there is nothing unsaved.
         repo.keepZonesPortrait.onEach { pendingPortrait = it; refreshUi() }.launchIn(scope)
         repo.keepZonesLandscape.onEach { pendingLandscape = it; refreshUi() }.launchIn(scope)
     }

@@ -203,11 +203,9 @@ class TouchpadEngineHoldDragInstrumentedTest {
         val x = 540f
         val y = 1180f
 
-        // First tap registers click and primes second-tap drag arming window.
         dispatchSingle(engine, downTime, downTime, MotionEvent.ACTION_DOWN, x = x, y = y)
         dispatchSingle(engine, downTime, downTime + 40L, MotionEvent.ACTION_UP, x = x, y = y)
 
-        // Second tap begins within drag arm timeout; move before hold delay elapses.
         dispatchSingle(engine, downTime + 120L, downTime + 120L, MotionEvent.ACTION_DOWN, x = x, y = y)
         val earlyMoveActions = dispatchSingle(
             engine,

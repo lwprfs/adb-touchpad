@@ -23,10 +23,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 
-/**
- * Update screen: check, download and install. Channel, installer and interval are chosen in
- * Settings › App updates; this page only shows them.
- */
 class UpdateActivity : AppCompatActivity() {
     private lateinit var prefs: UpdatePrefs
     private lateinit var icon: ImageView
@@ -72,7 +68,6 @@ class UpdateActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The user may have changed channel/installer in Settings while this page was in the background.
         sourceSummary.text = getString(
             R.string.update_source_summary,
             prefs.channel.label,

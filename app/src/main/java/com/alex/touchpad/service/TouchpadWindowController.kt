@@ -34,13 +34,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Floating touchpad: a small overlay window containing a draggable handle, the touch surface,
- * a mouse-wheel strip, left/right buttons and a toolbox button. The toolbox opens a compact panel (a second
- * small window next to the pad) with the categorised navigation actions. Only the windows' own areas are
- * captured; the rest of the screen keeps working with normal touch. The only full-screen layer is the dismiss
- * layer that exists while the toolbox is open or the screen is locked.
- */
 class TouchpadWindowController(
     private val service: AccessibilityService,
     private val settings: SettingsRepository,
@@ -65,15 +58,10 @@ class TouchpadWindowController(
     private var params: WindowManager.LayoutParams? = null
     private var attached = false
 
-    /**
-     * Transparent full-screen layer under the pad. It exists only while the screen is locked or the toolbox is
-     * open: it swallows finger touches (a touch while the toolbox is open just closes it and is not forwarded).
-     */
     private var blockerView: View? = null
     private var blockerParams: WindowManager.LayoutParams? = null
     private var screenLocked = false
 
-    /** The toolbox panel: its own small window placed next to the pad. */
     private var toolboxView: View? = null
     private var toolboxParams: WindowManager.LayoutParams? = null
     private var toolboxOpen = false
@@ -131,7 +119,6 @@ class TouchpadWindowController(
                 if (first) {
                     first = false
                 } else if (x < 0 && attached) {
-                    // "Reset position" pressed in settings.
                     params = null
                     padX = null
                     padY = null
@@ -141,7 +128,6 @@ class TouchpadWindowController(
         }
     }
 
-    /** True only while the pad/bubble window is really attached to the window manager. */
     fun isAttached(): Boolean = attached
 
     fun hide() {
@@ -162,7 +148,6 @@ class TouchpadWindowController(
         uiScope.cancel()
     }
 
-    /** Screen rectangles of our touchable windows (pad and toolbox), for the pass-through decision. */
     private fun windowRects(): List<HitRect> {
         val out = ArrayList<HitRect>(2)
         val root = rootView
@@ -180,14 +165,6 @@ class TouchpadWindowController(
 
     private fun windowHeightFallback(lp: WindowManager.LayoutParams): Int = if (lp.height > 0) lp.height else 0
 
-    /**
-     * Lets the injected virtual mouse reach the app underneath, but only when it has to: our windows ignore
-     * input for a short moment if (and only if) the cursor is over one of them (or the full-screen layer exists).
-     * A finger already down keeps its gesture; a wheel event never makes the pad untouchable under a live pad
-     * gesture. Restoration is token-checked, so an old timer cannot touch a rebuilt window.
-     * Returns true when the windows were just changed and the caller should wait briefly.
-     * Must be called on the main thread.
-     */
     fun openPassThrough(cursorX: Float, cursorY: Float, kind: LandingKind): Boolean {
         if (rootView == null) return false
         if (!PassThroughPolicy.needed(kind, cursorX, cursorY, windowRects(), blockerView != null, padGesture.pointerCount)) {
@@ -203,7 +180,6 @@ class TouchpadWindowController(
         if (gate.restore(token, generation)) applyTouchable(true)
     }
 
-    /** Applies or clears FLAG_NOT_TOUCHABLE on every window we own, derived from the gate (single source of truth). */
     private fun applyTouchable(touchable: Boolean) {
         listOf(rootView to params, blockerView to blockerParams, toolboxView to toolboxParams).forEach { (view, lp) ->
             if (view == null || lp == null) return@forEach
@@ -216,7 +192,6 @@ class TouchpadWindowController(
         if (touchable) flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         else flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 
-    /** Flags for a window that is added while a pass-through may be active. */
     private fun initialFlags(base: Int): Int = withTouchFlag(base, touchable = !gate.active)
 
     private var leftLatched = false
@@ -232,11 +207,6 @@ class TouchpadWindowController(
         if (button == MouseButton.LEFT) leftLatched = latched else rightLatched = latched
     }
 
-    /**
-     * Adds the transparent full-screen layer if it is not there yet. It swallows every finger touch; while only
-     * the toolbox (not the screen lock) is the reason for it, the first touch also closes the toolbox.
-     * MATCH_PARENT overlays stay inside the system bars, so Home/notifications remain as a way out.
-     */
     private fun ensureBlocker() {
         if (blockerView != null) return
         val view = View(service).apply {
@@ -267,12 +237,6 @@ class TouchpadWindowController(
         blockerParams = null
     }
 
-    // ---------------------------------------------------------------- toolbox
-
-    /**
-     * Opens the toolbox panel next to the pad. Z-order is dismiss layer < pad < panel, so when the dismiss
-     * layer has to be created the pad window is re-added above it (not rebuilt: latched buttons stay).
-     */
     private fun openToolbox() {
         if (toolboxOpen || collapsed) return
         val root = rootView ?: return
@@ -293,7 +257,6 @@ class TouchpadWindowController(
         }
     }
 
-    /** Idempotent; safe from any touch path. Never touches the pad window itself (a finger may be on it). */
     private fun closeToolbox() {
         if (!toolboxOpen && toolboxView == null) return
         toolboxOpen = false
@@ -307,7 +270,6 @@ class TouchpadWindowController(
         if (toolboxOpen) closeToolbox() else openToolbox()
     }
 
-    /** If a pad-surface touch arrives while the toolbox is open, that touch only dismisses it. */
     private fun dismissToolboxIfOpen(): Boolean {
         if (!toolboxOpen) return false
         closeToolbox()
@@ -408,7 +370,6 @@ class TouchpadWindowController(
                 headerRow.addView(chip, chipLp)
             }
         } else {
-            // Single category: a title instead of a one-item tab row, keeps the close button aligned.
             val title = TextView(context).apply {
                 text = context.getString(R.string.toolbox_title)
                 setTextColor(Color.WHITE)
@@ -435,7 +396,6 @@ class TouchpadWindowController(
         return panel
     }
 
-    /** Visual drag-mode indicator; safe to call from any thread. */
     fun setDragActive(active: Boolean) {
         dragActive = active
         val pad = padView ?: return
@@ -449,8 +409,6 @@ class TouchpadWindowController(
             rebuild()
         }
     }
-
-    // ---------------------------------------------------------------- build
 
     private fun scaled(dp: Float): Int {
         val scale = settings.windowWidthPercent.value / 100f
@@ -525,7 +483,6 @@ class TouchpadWindowController(
         }
     }
 
-    /** Removes every window we own and invalidates pending pass-through timers. Idempotent. */
     private fun removeWindow() {
         val view = rootView
         view?.removeCallbacks(vanish)
@@ -545,7 +502,6 @@ class TouchpadWindowController(
         params = null
     }
 
-    /** Collapsed state: a round bubble. Drag to move, tap to reopen. */
     private fun buildBubble(): LinearLayout {
         padView = null
         val root = LinearLayout(service).apply {
@@ -574,7 +530,6 @@ class TouchpadWindowController(
             setPadding(pad, pad, pad, pad)
         }
 
-        // ---- handle (drag to move) + collapse button
         val handleHeight = max(scaled(32f), fixed(28f))
         val handleRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -614,14 +569,12 @@ class TouchpadWindowController(
         }
         root.addView(handleRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        // ---- pad + wheel strip
         val gap = scaled(4f)
         val stripWidth = max(scaled(34f), fixed(26f))
         val padWidth = windowWidth - (pad * 2) - stripWidth - gap
         val padHeight = (padWidth * PAD_ASPECT * (settings.windowHeightPercent.value / 100f)).toInt().coerceAtLeast(fixed(60f))
         val padRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val padView = PadView(context) { event ->
-            // Ownership is fixed at ACTION_DOWN: a touch that only dismisses the toolbox is swallowed whole.
             val phase = touchPhase(event.actionMasked)
             val ownerAtDown = if (toolboxOpen) TouchOwner.CONSUMED else TouchOwner.PAD
             val dismissing = phase == TouchPhase.DOWN && dismissToolboxIfOpen()
@@ -661,7 +614,6 @@ class TouchpadWindowController(
         padRowLp.topMargin = gap
         root.addView(padRow, padRowLp)
 
-        // ---- left / right mouse buttons
         val buttonHeight = max(scaled(40f), fixed(30f))
         val buttonRow = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         val left = mouseButton(context, MouseButton.LEFT, R.drawable.bg_mouse_button_left, R.drawable.ic_mouse_left, R.string.mouse_left_button)
@@ -674,7 +626,6 @@ class TouchpadWindowController(
         buttonRowLp.topMargin = gap
         root.addView(buttonRow, buttonRowLp)
 
-        // ---- optional persistent navigation strip (off by default; the toolbox is the normal way in)
         if (settings.navBarEnabled.value && settings.navStripAlwaysVisible.value) {
             val categories = enabledCategories()
             if (categories.isNotEmpty()) {
@@ -750,7 +701,6 @@ class TouchpadWindowController(
             setOnClickListener {
                 feedback.onClick()
                 NavActionExecutor.execute(service, action)
-                // Auto-close: post so the panel is not removed from inside its own click dispatch.
                 if (closeAfter) mainHandler.post { closeToolbox() }
             }
         }
@@ -786,7 +736,6 @@ class TouchpadWindowController(
                     MotionEvent.ACTION_DOWN -> {
                         v.isPressed = true
                         if (isLatched(button)) {
-                            // Single tap on a locked button lets go.
                             unlatching = true
                             setLatched(button, false)
                             v.isSelected = false
@@ -837,8 +786,6 @@ class TouchpadWindowController(
         if (rightHeld) setHeld(MouseButton.RIGHT, false)
     }
 
-    // ---------------------------------------------------------------- moving the window
-
     private fun handleTouchListener(onTap: (() -> Unit)? = null): View.OnTouchListener {
         var moved = false
         val slop = android.view.ViewConfiguration.get(service).scaledTouchSlop
@@ -854,7 +801,6 @@ class TouchpadWindowController(
             val root = rootView ?: return@OnTouchListener false
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    // Moving the pad closes the toolbox; the pad window itself is untouched (a finger is on it).
                     dismissToolboxIfOpen()
                     downRawX = event.rawX
                     downRawY = event.rawY
@@ -899,14 +845,11 @@ class TouchpadWindowController(
 
     private fun clamp(value: Int, low: Int, high: Int): Int = max(low, min(value, high))
 
-    // ---------------------------------------------------------------- custom views
-
     private class PadView(
         context: Context,
         private val onEvent: (MotionEvent) -> Unit,
     ) : View(context) {
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            // Events produced by our own virtual mouse must never be fed back into the engine.
             if (event.getToolType(event.actionIndex) == MotionEvent.TOOL_TYPE_MOUSE) {
                 return true
             }

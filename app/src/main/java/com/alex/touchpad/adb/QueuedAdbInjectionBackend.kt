@@ -95,8 +95,6 @@ class QueuedAdbInjectionBackend(
                         return@synchronized
                     }
 
-                    // Queue is saturated with pointer/button commands. Don't drop movement to enqueue
-                    // a stop marker: lost MoveRel deltas produce visible cursor drift.
                     stopMarkerDropCount.incrementAndGet()
                     maybeLogMoveStats(force = true)
                     return@synchronized
@@ -144,8 +142,6 @@ class QueuedAdbInjectionBackend(
     }
 
     private fun shouldDrop(command: AdbCommand): Boolean {
-        // Never drop fresh pointer deltas: dropping newest move commands keeps stale motion alive
-        // and is perceived as acceleration/kick. Under pressure, prefer evicting older stale items.
         return command is AdbCommand.ScrollWheel
     }
 
@@ -255,7 +251,6 @@ class QueuedAdbInjectionBackend(
             return false
         }
         return when (command) {
-            // Keep cursor movement frame-like; summing move deltas can feel like acceleration/kick.
             is AdbCommand.MoveRel -> false
 
             is AdbCommand.ScrollWheel -> {
@@ -339,7 +334,6 @@ class QueuedAdbInjectionBackend(
     private companion object {
         const val TAG = "QueuedAdbBackend"
         const val MOVE_STATS_LOG_INTERVAL_MS = 1500L
-        // Recover from transient write/process hiccups without dropping pointer deltas.
         const val MOVE_RETRY_ATTEMPTS = 2
     }
 }
