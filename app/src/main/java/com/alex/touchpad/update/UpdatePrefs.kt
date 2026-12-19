@@ -18,16 +18,16 @@ class UpdatePrefs(context: Context) {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
     var channel: UpdateChannel
-        get() = UpdateChannel.values().firstOrNull { it.name == prefs.getString("channel", null) } ?: UpdateChannel.STABLE
+        get() = UpdateChannel.entries.firstOrNull { it.name == prefs.getString("channel", null) } ?: UpdateChannel.STABLE
         set(value) = prefs.edit().putString("channel", value.name).apply()
 
     var installer: UpdateInstallerType
-        get() = UpdateInstallerType.values().firstOrNull { it.name == prefs.getString("installer", null) }
+        get() = UpdateInstallerType.entries.firstOrNull { it.name == prefs.getString("installer", null) }
             ?: UpdateInstallerType.SYSTEM
         set(value) = prefs.edit().putString("installer", value.name).apply()
 
     var interval: CheckInterval
-        get() = CheckInterval.values().firstOrNull { it.name == prefs.getString("interval", null) } ?: CheckInterval.DAILY
+        get() = CheckInterval.entries.firstOrNull { it.name == prefs.getString("interval", null) } ?: CheckInterval.DAILY
         set(value) = prefs.edit().putString("interval", value.name).apply()
 
     var lastCheck: Long

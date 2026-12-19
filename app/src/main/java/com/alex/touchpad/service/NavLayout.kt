@@ -26,7 +26,7 @@ object NavLayout {
     }
 
     fun move(context: Context, action: NavAction, offset: Int) {
-        val all = NavCategory.values().flatMap { ordered(context, it) }.toMutableList()
+        val all = NavCategory.entries.flatMap { ordered(context, it) }.toMutableList()
         val from = all.indexOf(action)
         val to = from + offset
         if (to !in all.indices || all[to].category != action.category) return

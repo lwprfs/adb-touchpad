@@ -1,6 +1,7 @@
 package com.alex.touchpad.core
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Settings
 import com.alex.touchpad.BuildConfig
 import com.alex.touchpad.core.AppLog as Log
@@ -26,7 +27,9 @@ import com.alex.touchpad.backend.WireCommandExecutor
 import com.alex.touchpad.input.ActionRouter
 import com.alex.touchpad.input.MouseButton
 import com.alex.touchpad.input.TouchpadEngine
+import com.alex.touchpad.service.AccessibilityKeeper
 import com.alex.touchpad.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +45,13 @@ import kotlinx.coroutines.sync.withLock
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     private val daemonPrefs = appContext.getSharedPreferences(SHELL_DAEMON_PREFS_NAME, Context.MODE_PRIVATE)
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // An uncaught exception in any background coroutine used to kill the whole process.
+    // Android then marks the accessibility service as "not working" and the user has to
+    // switch it off and on again. Log and carry on instead.
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, error -> Log.e(TAG, "Uncaught background error", error) },
+    )
     private val autoConnectMutex = Mutex()
     private val wirelessDebuggingMutex = Mutex()
     private val shellDaemonMutex = Mutex()
@@ -180,7 +189,14 @@ class AppContainer(context: Context) {
     }
     private val localBackendServer = LocalBackendServer(appScope, backendExecutor)
 
-    val autoConnectEnabled = MutableStateFlow(true)
+    // Off by default: merely starting the process (for example because the accessibility
+    // service was bound at boot) must not connect ADB or start anything. It is switched on by
+    // an explicit user action (Connect/Start) or by the "Start on boot" setting.
+    val autoConnectEnabled = MutableStateFlow(false)
+
+    // True while capture was running and should come back after a short ADB drop.
+    // Cleared by every explicit stop so a stopped touchpad never restarts on its own.
+    val restoreCaptureWanted = MutableStateFlow(false)
     val overlayDesired = MutableStateFlow(false)
     val overlayAttached = MutableStateFlow(false)
 
@@ -389,7 +405,8 @@ class AppContainer(context: Context) {
                 if (!paired && overlayDesired.value) {
                     overlayDesired.value = false
                 }
-                delay(1000L)
+                val capturing = overlayDesired.value || overlayAttached.value
+                delay(if (capturing) 1000L else IDLE_WIRELESS_POLL_MS)
             }
         }
 
@@ -397,9 +414,28 @@ class AppContainer(context: Context) {
             ensureShellDaemonConnectedSilently()
         }
 
+        // Keep the accessibility permission "given once": obtain WRITE_SECURE_SETTINGS through the
+        // paired shell (a few tries at most) and re-enable the service if Android switched it off.
+        appScope.launch {
+            var attempts = 0
+            while (true) {
+                delay(SECURE_GRANT_POLL_MS)
+                if (!settingsRepository.accessibilityAutoRestoreEnabled.value) continue
+                if (AccessibilityKeeper.hasSecureSettingsPermission(appContext)) break
+                if (attempts >= SECURE_GRANT_MAX_ATTEMPTS) return@launch
+                if (_wirelessDebuggingPaired.value != true) continue
+                attempts++
+                val granted = runCatching {
+                    shellDaemonBootstrapper.grantSecureSettings(appContext.packageName)
+                }.getOrDefault(false)
+                Log.i(TAG, "grant WRITE_SECURE_SETTINGS attempt=$attempts success=$granted")
+            }
+            AccessibilityKeeper.ensureEnabled(appContext, settingsRepository, reason = "container_start")
+        }
+
         appScope.launch {
             while (true) {
-                if (!_shellDaemonActive.value) {
+                if (!_shellDaemonActive.value && (autoConnectEnabled.value || overlayDesired.value)) {
                     ensureShellDaemonConnectedSilently()
                 }
                 delay(SHELL_DAEMON_AUTOCONNECT_INTERVAL_MS)
@@ -416,7 +452,8 @@ class AppContainer(context: Context) {
 
         appScope.launch {
             while (true) {
-                if (_shellDaemonActive.value) {
+                val capturing = overlayDesired.value || overlayAttached.value
+                if (_shellDaemonActive.value && capturing) {
                     var attemptedQuery = false
                     val groundTruth = if (shellDaemonButtonMask == 0 && shellDaemonMutex.tryLock()) {
                         attemptedQuery = true
@@ -457,7 +494,7 @@ class AppContainer(context: Context) {
                         }
                     }
                 }
-                delay(SHELL_DAEMON_CURSOR_POLL_MS)
+                delay(if (capturing) SHELL_DAEMON_CURSOR_POLL_MS else SHELL_DAEMON_CURSOR_IDLE_POLL_MS)
             }
         }
 
@@ -569,6 +606,10 @@ class AppContainer(context: Context) {
         const val AUTO_CONNECT_MAX_ATTEMPTS = 8
         const val AUTO_CONNECT_RETRY_MS = 250L
         const val SHELL_DAEMON_CURSOR_POLL_MS = 75L
+        const val SHELL_DAEMON_CURSOR_IDLE_POLL_MS = 500L
+        const val IDLE_WIRELESS_POLL_MS = 5_000L
+        const val SECURE_GRANT_POLL_MS = 10_000L
+        const val SECURE_GRANT_MAX_ATTEMPTS = 3
         const val SHELL_DAEMON_CURSOR_QUERY_FAILURES_BEFORE_PING = 8
         const val SHELL_DAEMON_AUTOCONNECT_INTERVAL_MS = 2_000L
         const val SHELL_DAEMON_PREFS_NAME = "shell_daemon"
@@ -603,8 +644,10 @@ class AppContainer(context: Context) {
 
     private fun loadOrCreateShellDaemonToken(): String {
         val currentAppUpdateTime = runCatching {
-            @Suppress("DEPRECATION")
-            appContext.packageManager.getPackageInfo(appContext.packageName, 0).lastUpdateTime
+            appContext.packageManager.getPackageInfo(
+                appContext.packageName,
+                PackageManager.PackageInfoFlags.of(0),
+            ).lastUpdateTime
         }.getOrDefault(0L)
         val storedAppUpdateTime = daemonPrefs.getLong(KEY_SHELL_DAEMON_APP_UPDATE_TIME, Long.MIN_VALUE)
         val existing = daemonPrefs.getString(KEY_SHELL_DAEMON_TOKEN, null)?.takeIf { it.isNotBlank() }
@@ -665,6 +708,9 @@ class AppContainer(context: Context) {
             }
 
             if (!_wirelessAdbEnabled.value || _wirelessDebuggingPaired.value != true) {
+                return
+            }
+            if (!autoConnectEnabled.value && !overlayDesired.value) {
                 return
             }
 

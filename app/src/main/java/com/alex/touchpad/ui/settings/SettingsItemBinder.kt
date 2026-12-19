@@ -339,7 +339,7 @@ class SettingsItemBinder(
             vanishRow.addView(vanishSwitch)
             vanishRow.setOnClickListener { vanishSwitch.toggle() }
             list.addView(vanishRow)
-            NavCategory.values().forEach { category ->
+            NavCategory.entries.forEach { category ->
                 list.addView(
                     TextView(context).apply {
                         setText(category.labelRes)

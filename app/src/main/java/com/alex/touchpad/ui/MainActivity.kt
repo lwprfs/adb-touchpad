@@ -8,12 +8,14 @@ import com.alex.touchpad.update.UpdateActivity
 import com.alex.touchpad.update.UpdatePrefs
 import kotlinx.coroutines.launch
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import com.alex.touchpad.R
 import com.alex.touchpad.TouchpadApplication
+import com.alex.touchpad.service.AccessibilityKeeper
 import com.alex.touchpad.ui.home.HomeFragment
 import com.alex.touchpad.ui.settings.SettingsFragment
 import com.alex.touchpad.ui.setup.SetupFragment
@@ -31,9 +33,19 @@ class MainActivity : AppCompatActivity(), AppNavigator {
     private val container get() = (application as TouchpadApplication).appContainer
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        applySystemBarInsets(includeBottom = false)
         container
+
+        // If Android switched the accessibility service off / left it "not working", bring it
+        // back silently (needs the one-time WRITE_SECURE_SETTINGS grant). Does not start the touchpad.
+        AccessibilityKeeper.ensureEnabledAsync(
+            applicationContext,
+            container.settingsRepository,
+            reason = "app_open",
+        )
 
         bottomNav = findViewById(R.id.bottomNav)
         if (savedInstanceState == null) {
@@ -46,7 +58,7 @@ class MainActivity : AppCompatActivity(), AppNavigator {
             currentTab = if (shouldStartOnHome()) AppTab.HOME else AppTab.SETUP
         } else {
             currentTab = savedInstanceState.getString(KEY_TAB)?.let { name ->
-                AppTab.values().firstOrNull { it.name == name }
+                AppTab.entries.firstOrNull { it.name == name }
             } ?: AppTab.HOME
         }
         applyTab(currentTab)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Extracted ADB binaries and the shell-daemon token are device specific. -->
+        <exclude domain="file" path="adb-bin" />
+        <exclude domain="sharedpref" path="shell_daemon.xml" />
+        <exclude domain="sharedpref" path="accessibility_keeper.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="adb-bin" />
+        <exclude domain="sharedpref" path="shell_daemon.xml" />
+        <exclude domain="sharedpref" path="accessibility_keeper.xml" />
+    </device-transfer>
+</data-extraction-rules>

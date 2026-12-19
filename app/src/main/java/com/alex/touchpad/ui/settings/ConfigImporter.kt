@@ -124,6 +124,7 @@ object ConfigImporter {
         int("system.sync_interval_ms", 50, 500) { repo.setSyncIntervalMs(it) }
         bool("system.bottom_nav_bar_passthrough_enabled") { repo.setBottomNavBarPassthroughEnabled(it) }
         bool("system.auto_start_on_boot_enabled") { repo.setAutoStartOnBootEnabled(it) }
+        bool("system.accessibility_auto_restore_enabled") { repo.setAccessibilityAutoRestoreEnabled(it) }
         bool("system.debug_overlay_enabled") { repo.setDebugOverlayEnabled(it) }
         bool("system.quick_toggle_overlay_enabled") { repo.setQuickToggleOverlayEnabled(it) }
         bool("system.quick_toggle_right_auto_rotate_enabled") { repo.setQuickToggleRightAutoRotateEnabled(it) }

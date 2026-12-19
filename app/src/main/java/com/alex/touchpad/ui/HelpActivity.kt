@@ -3,13 +3,16 @@ package com.alex.touchpad.ui
 import android.os.Bundle
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import com.alex.touchpad.R
 import io.noties.markwon.Markwon
 
 class HelpActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_help)
+        applySystemBarInsets()
 
         val contentText = findViewById<TextView>(R.id.helpContentText)
         val markdown = resources.openRawResource(R.raw.help_readme)

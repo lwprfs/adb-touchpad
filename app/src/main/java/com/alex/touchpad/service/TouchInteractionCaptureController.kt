@@ -10,7 +10,6 @@ import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
-import android.os.Build
 import android.os.SystemClock
 import com.alex.touchpad.core.AppLog as Log
 import android.view.Display
@@ -276,9 +275,6 @@ class TouchInteractionCaptureController(
                     }
                 }
             } else {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                    return@runCatching false
-                }
                 val touchController = service.getTouchInteractionController(Display.DEFAULT_DISPLAY)
                 touchController.registerCallback(null, callback)
                 controller = touchController
@@ -319,7 +315,7 @@ class TouchInteractionCaptureController(
 
     private fun teardown(silent: Boolean) {
         val currentController = controller
-        if (currentController != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (currentController != null) {
             runCatching { currentController.unregisterCallback(callback) }
                 .onFailure { error -> Log.w(TAG, "Failed to unregister TouchInteraction callback", error) }
         }
@@ -813,9 +809,6 @@ class TouchInteractionCaptureController(
 
     private fun shouldDelegateNavigationTouch(event: MotionEvent): Boolean {
         if (!settingsRepository.bottomNavBarPassthroughEnabled.value) {
-            return false
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return false
         }
         val windowInsets = runCatching { windowManager.currentWindowMetrics.windowInsets }.getOrNull() ?: return false

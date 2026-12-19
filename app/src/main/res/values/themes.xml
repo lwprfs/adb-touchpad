@@ -16,8 +16,6 @@
         <item name="colorOutline">@color/tp_outline</item>
         <item name="colorOutlineVariant">@color/tp_outline</item>
         <item name="android:windowBackground">@color/tp_background</item>
-        <item name="android:statusBarColor">@color/tp_background</item>
-        <item name="android:navigationBarColor">@color/tp_nav_surface</item>
         <item name="android:windowLightStatusBar">@bool/tp_light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/tp_light_bars</item>
         <item name="materialCardViewStyle">@style/Widget.Touchpad.Card</item>

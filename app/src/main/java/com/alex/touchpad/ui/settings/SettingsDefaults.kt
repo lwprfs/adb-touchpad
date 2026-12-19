@@ -82,6 +82,7 @@ object SettingsDefaults {
         repo.setHapticEdgeScrollStartIntensity(SettingsRepository.DEFAULT_HAPTIC_EDGE_SCROLL_START_INTENSITY)
 
         repo.setAutoStartOnBootEnabled(SettingsRepository.DEFAULT_AUTO_START_ON_BOOT_ENABLED)
+        repo.setAccessibilityAutoRestoreEnabled(SettingsRepository.DEFAULT_ACCESSIBILITY_AUTO_RESTORE_ENABLED)
         repo.setKeepServiceEnabled(true)
         repo.setStopOnScreenOffEnabled(true)
         repo.setHoldPowerStopEnabled(true)

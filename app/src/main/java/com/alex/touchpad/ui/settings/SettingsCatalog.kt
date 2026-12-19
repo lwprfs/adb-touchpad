@@ -2,6 +2,7 @@ package com.alex.touchpad.ui.settings
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -107,7 +108,7 @@ object SettingsCatalog {
         options = listOf("None", "Home", "Back", "Recent apps", "Notifications"),
         current = { read(it).value.ordinal },
         changes = { read(it) },
-        onSelect = { repo, index -> write(repo, SwipeAction.values()[index.coerceIn(0, SwipeAction.values().size - 1)]) },
+        onSelect = { repo, index -> write(repo, SwipeAction.entries[index.coerceIn(0, SwipeAction.entries.size - 1)]) },
         requires = needsThreeFingerSwipe,
     )
 
@@ -531,8 +532,9 @@ object SettingsCatalog {
             SettingsSection(
                 "Startup & background", null,
                 listOf(
-                    sw("Start on boot", "Reconnect and restore after the phone restarts.", { it.autoStartOnBootEnabled }, { r, v -> r.setAutoStartOnBootEnabled(v) }),
-                    sw("Keep service running", "Turn touch capture back on automatically if the connection drops briefly.", { it.keepServiceEnabled }, { r, v -> r.setKeepServiceEnabled(v) }),
+                    sw("Start on boot", "Off: nothing runs after the phone restarts. On: open the app and reconnect after boot.", { it.autoStartOnBootEnabled }, { r, v -> r.setAutoStartOnBootEnabled(v) }),
+                    sw("Keep service running", "Turn touch capture back on automatically if the connection drops briefly. Never overrides Stop.", { it.keepServiceEnabled }, { r, v -> r.setKeepServiceEnabled(v) }),
+                    sw("Keep accessibility enabled", "Re-enable the accessibility permission automatically if Android turns it off or it stops working. Needs a one-time grant: adb shell pm grant com.alex.touchpad android.permission.WRITE_SECURE_SETTINGS (done automatically when wireless debugging is paired).", { it.accessibilityAutoRestoreEnabled }, { r, v -> r.setAccessibilityAutoRestoreEnabled(v) }),
                 ),
             ),
             SettingsSection(
@@ -604,16 +606,16 @@ object SettingsCatalog {
                 listOf(
                     PrefDropdownSetting(
                         "Update channel", "Stable releases are tested; CI builds follow every push.",
-                        options = UpdateChannel.values().map { it.label },
+                        options = UpdateChannel.entries.map { it.label },
                         current = { UpdatePrefs(it).channel.ordinal },
-                        onSelect = { c, i -> UpdatePrefs(c).channel = UpdateChannel.values()[i.coerceIn(0, UpdateChannel.values().size - 1)] },
+                        onSelect = { c, i -> UpdatePrefs(c).channel = UpdateChannel.entries[i.coerceIn(0, UpdateChannel.entries.size - 1)] },
                     ),
                     PrefDropdownSetting(
                         "Installer", "Shizuku installs without the system prompt.",
-                        options = UpdateInstallerType.values().map { it.label },
+                        options = UpdateInstallerType.entries.map { it.label },
                         current = { UpdatePrefs(it).installer.ordinal },
                         onSelect = { c, i ->
-                            val type = UpdateInstallerType.values()[i.coerceIn(0, UpdateInstallerType.values().size - 1)]
+                            val type = UpdateInstallerType.entries[i.coerceIn(0, UpdateInstallerType.entries.size - 1)]
                             UpdatePrefs(c).installer = type
                             if (type == UpdateInstallerType.SHIZUKU && !ShizukuShell.isReady()) {
                                 if (ShizukuShell.isRunning()) {
@@ -626,9 +628,9 @@ object SettingsCatalog {
                     ),
                     PrefDropdownSetting(
                         "Check interval", "How often the app looks for updates when it opens.",
-                        options = CheckInterval.values().map { it.label },
+                        options = CheckInterval.entries.map { it.label },
                         current = { UpdatePrefs(it).interval.ordinal },
-                        onSelect = { c, i -> UpdatePrefs(c).interval = CheckInterval.values()[i.coerceIn(0, CheckInterval.values().size - 1)] },
+                        onSelect = { c, i -> UpdatePrefs(c).interval = CheckInterval.entries[i.coerceIn(0, CheckInterval.entries.size - 1)] },
                     ),
                 ),
             ),
@@ -776,7 +778,7 @@ object SettingsCatalog {
     }
 
     private fun appVersion(context: Context): String = runCatching {
-        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
         "${info.versionName} (${info.longVersionCode})"
     }.getOrDefault("—")
 }

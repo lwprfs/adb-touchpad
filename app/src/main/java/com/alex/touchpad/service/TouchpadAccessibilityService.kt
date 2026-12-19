@@ -40,6 +40,7 @@ import com.alex.touchpad.core.AppMode
 import com.alex.touchpad.core.AppContainer
 import com.alex.touchpad.ui.MainActivity
 import com.alex.touchpad.R
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -78,7 +79,12 @@ private enum class QuickToggleMode {
 }
 
 class TouchpadAccessibilityService : AccessibilityService() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // Uncaught exceptions here would crash the process, and Android then flags the accessibility
+    // service as "not working" until the user toggles it again. Log instead.
+    private val serviceScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, error -> Log.e(TAG, "Uncaught service error", error) },
+    )
     private val windowManager by lazy { getSystemService(Context.WINDOW_SERVICE) as WindowManager }
     private var collectJob: Job? = null
 
@@ -97,7 +103,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
     private var windowModeJob: Job? = null
     private var lastPowerMenuStopAtMs = 0L
 
-    private var restoreWanted = false
     private var restoreJobs: List<Job> = emptyList()
 
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -122,30 +127,30 @@ class TouchpadAccessibilityService : AccessibilityService() {
         appContainer = container
         registerAutoRotateObserver()
         registerScreenOffReceiver()
-        ensureForegroundNotification()
+        AccessibilityKeeper.onServiceConnected(this)
+        // No foreground notification here: it is only shown while touch capture is actually active
+        // (see refreshForegroundState), so an idle service shows no "running in background" notice.
         updateServiceFlags(captureEnabled = false)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            touchInteractionCaptureController = TouchInteractionCaptureController(
-                service = this,
-                touchpadEngine = container.touchpadEngine,
-                actionRouter = container.actionRouter,
-                cursorStateStore = container.cursorStateStore,
-                settingsRepository = container.settingsRepository,
-                runtimeModeState = container.runtimeStateMachine.mode,
-                sessionConnectedState = container.sessionManager.isConnected,
-                overlayDesiredState = container.overlayDesired,
-                localBackendState = container.localBackendState,
-                executorStatusState = container.localExecutorStatus,
-                edgeHighlightState = container.edgeHighlightState,
-                cursorGroundTruthState = container.cursorGroundTruth,
-                shellDaemonActiveState = container.shellDaemonActive,
-                hidScrollDebugHistoryState = container.hidScrollDebugHistory,
-                edgeSwipeDebugHistoryState = container.edgeSwipeDebugHistory,
-                overlayAttachedState = container.overlayAttached,
-                feedbackModule = container.feedbackModule,
-            )
-        }
+        touchInteractionCaptureController = TouchInteractionCaptureController(
+            service = this,
+            touchpadEngine = container.touchpadEngine,
+            actionRouter = container.actionRouter,
+            cursorStateStore = container.cursorStateStore,
+            settingsRepository = container.settingsRepository,
+            runtimeModeState = container.runtimeStateMachine.mode,
+            sessionConnectedState = container.sessionManager.isConnected,
+            overlayDesiredState = container.overlayDesired,
+            localBackendState = container.localBackendState,
+            executorStatusState = container.localExecutorStatus,
+            edgeHighlightState = container.edgeHighlightState,
+            cursorGroundTruthState = container.cursorGroundTruth,
+            shellDaemonActiveState = container.shellDaemonActive,
+            hidScrollDebugHistoryState = container.hidScrollDebugHistory,
+            edgeSwipeDebugHistoryState = container.edgeSwipeDebugHistory,
+            overlayAttachedState = container.overlayAttached,
+            feedbackModule = container.feedbackModule,
+        )
 
         collectJob?.cancel()
         collectJob = serviceScope.launch {
@@ -235,6 +240,11 @@ class TouchpadAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        AccessibilityKeeper.onServiceUnbound(this)
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
         Log.i(TAG, "onDestroy")
         if (instance === this) {
@@ -322,6 +332,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
         }
         lastPowerMenuStopAtMs = now
         Log.i(TAG, "Stopping touch capture because of power button reason=$reason")
+        container.restoreCaptureWanted.value = false
         container.overlayDesired.value = false
         requestManualReconcile(reason = "power_$reason")
         if (container.settingsRepository.stopAlsoDisconnects.value) {
@@ -333,7 +344,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
     fun emergencyStop(reason: String = "emergency") {
         val container = appContainer ?: return
         Log.i(TAG, "Emergency stop reason=$reason")
-        restoreWanted = false
+        container.restoreCaptureWanted.value = false
         container.autoConnectEnabled.value = false
         container.overlayDesired.value = false
         requestManualReconcile(reason = "emergency_$reason")
@@ -344,6 +355,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
         val container = appContainer ?: return false
         val active = container.overlayDesired.value || container.overlayAttached.value
         if (active) {
+            container.restoreCaptureWanted.value = false
             container.overlayDesired.value = false
             requestManualReconcile(reason = "tile_off")
             return false
@@ -365,9 +377,9 @@ class TouchpadAccessibilityService : AccessibilityService() {
             serviceScope.launch {
                 container.overlayDesired.collect { desired ->
                     if (desired) {
-                        restoreWanted = true
+                        container.restoreCaptureWanted.value = true
                     } else if (container.sessionManager.isConnected.value) {
-                        restoreWanted = false
+                        container.restoreCaptureWanted.value = false
                     }
                 }
             },
@@ -375,7 +387,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
                 container.sessionManager.isConnected.collect { connected ->
                     if (
                         connected &&
-                        restoreWanted &&
+                        container.restoreCaptureWanted.value &&
                         container.settingsRepository.keepServiceEnabled.value &&
                         !container.overlayDesired.value &&
                         container.wirelessDebuggingPaired.value == true &&
@@ -394,9 +406,9 @@ class TouchpadAccessibilityService : AccessibilityService() {
 
     private fun refreshForegroundState() {
         val container = appContainer ?: return
-        val needed = container.settingsRepository.keepServiceEnabled.value ||
-            container.overlayDesired.value ||
-            container.overlayAttached.value
+        // Only while the touchpad is really on. "Keep service running" no longer pins a
+        // permanent notification; it only controls reconnect-restore.
+        val needed = container.overlayDesired.value || container.overlayAttached.value
         if (needed) {
             ensureForegroundNotification()
         } else {
@@ -500,10 +512,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshQuickToggleOverlays(snapshot: RuntimeGateSnapshot? = null) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            detachQuickToggleOverlays()
-            return
-        }
         val container = appContainer ?: run {
             detachQuickToggleOverlays()
             return
@@ -592,6 +600,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
             container.runtimeStateMachine.mode.value != AppMode.FAULT
         val active = container.overlayDesired.value || container.overlayAttached.value
         if (active) {
+            container.restoreCaptureWanted.value = false
             container.overlayDesired.value = false
             requestManualReconcile(reason = "quick_toggle_disable")
             return
@@ -835,12 +844,7 @@ class TouchpadAccessibilityService : AccessibilityService() {
             return
         }
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-            } else {
-                @Suppress("DEPRECATION")
-                stopForeground(true)
-            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
             isForegroundNotificationActive = false
             Log.i(TAG, "Foreground notification stopped")
         }.onFailure { error ->
@@ -849,9 +853,6 @@ class TouchpadAccessibilityService : AccessibilityService() {
     }
 
     private fun ensureForegroundNotificationChannel(notificationManager: NotificationManager) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return
-        }
         val channel = NotificationChannel(
             FOREGROUND_NOTIFICATION_CHANNEL_ID,
             getString(R.string.foreground_service_channel_name),

@@ -26,7 +26,7 @@ object TouchpadCustomizeDialog {
                 isChecked = NavLayout.vanishEnabled(context)
                 setOnCheckedChangeListener { _, checked -> NavLayout.setVanishEnabled(context, checked) }
             })
-            NavCategory.values().forEach { category ->
+            NavCategory.entries.forEach { category ->
                 list.addView(TextView(context).apply {
                     setText(category.labelRes)
                     setTextAppearance(R.style.TextAppearance_Touchpad_BodyStrong)

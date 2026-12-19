@@ -1,9 +1,7 @@
 package com.alex.touchpad.core
 
 import android.content.Context
-import android.os.Build
 import android.os.VibrationEffect
-import android.os.Vibrator
 import android.os.VibratorManager
 import com.alex.touchpad.settings.SettingsRepository
 
@@ -77,15 +75,8 @@ class FeedbackModule(
         }
     }
 
-    @Suppress("DEPRECATION")
     private fun vibrate(durationMs: Long, amplitude: Int) {
         val effect = VibrationEffect.createOneShot(durationMs, amplitude)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val vm = context.getSystemService(VibratorManager::class.java)
-            vm?.defaultVibrator?.vibrate(effect)
-        } else {
-            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            vibrator?.vibrate(effect)
-        }
+        context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.vibrate(effect)
     }
 }

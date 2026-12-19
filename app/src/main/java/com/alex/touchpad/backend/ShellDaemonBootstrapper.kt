@@ -137,6 +137,20 @@ class ShellDaemonBootstrapper(context: Context) {
         return ShellDaemonResult(true, "Shell daemon process terminated")
     }
 
+    /**
+     * Grants this app WRITE_SECURE_SETTINGS through the shell so it can keep its own
+     * accessibility service enabled (see AccessibilityKeeper).
+     */
+    suspend fun grantSecureSettings(packageName: String): Boolean {
+        val serial = adbProcessManager.ensureTargetConnected(FIXED_TARGET_SERIAL) ?: return false
+        val result = runShell(
+            serial = serial,
+            shellCommand = "pm grant $packageName android.permission.WRITE_SECURE_SETTINGS",
+            timeoutMs = 4_000L,
+        )
+        return result.exitCode == 0
+    }
+
     private suspend fun runShell(
         serial: String,
         shellCommand: String,

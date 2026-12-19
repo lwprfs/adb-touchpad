@@ -120,6 +120,10 @@ class SettingsRepository(context: Context) {
         prefs.getBoolean(KEY_AUTO_START_ON_BOOT_ENABLED, DEFAULT_AUTO_START_ON_BOOT_ENABLED)
     )
     val autoStartOnBootEnabled: StateFlow<Boolean> = _autoStartOnBootEnabled.asStateFlow()
+    private val _accessibilityAutoRestoreEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_ACCESSIBILITY_AUTO_RESTORE_ENABLED, DEFAULT_ACCESSIBILITY_AUTO_RESTORE_ENABLED)
+    )
+    val accessibilityAutoRestoreEnabled: StateFlow<Boolean> = _accessibilityAutoRestoreEnabled.asStateFlow()
     private val _hapticTouchContactIntensity = MutableStateFlow(
         prefs.getInt(KEY_HAPTIC_TOUCH_CONTACT_INTENSITY, DEFAULT_HAPTIC_TOUCH_CONTACT_INTENSITY)
     )
@@ -450,6 +454,11 @@ class SettingsRepository(context: Context) {
         _autoStartOnBootEnabled.value = enabled
     }
 
+    fun setAccessibilityAutoRestoreEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSIBILITY_AUTO_RESTORE_ENABLED, enabled).apply()
+        _accessibilityAutoRestoreEnabled.value = enabled
+    }
+
     fun setHapticTouchContactIntensity(value: Int) {
         val normalized = value.coerceIn(HAPTIC_INTENSITY_MIN, HAPTIC_INTENSITY_MAX)
         prefs.edit().putInt(KEY_HAPTIC_TOUCH_CONTACT_INTENSITY, normalized).apply()
@@ -747,7 +756,7 @@ class SettingsRepository(context: Context) {
 
     private fun loadSwipe(key: String, fallback: SwipeAction): SwipeAction {
         val ordinal = prefs.getInt(key, fallback.ordinal)
-        return SwipeAction.values().getOrElse(ordinal) { fallback }
+        return SwipeAction.entries.getOrElse(ordinal) { fallback }
     }
 
     private fun loadZones(prefix: String): EdgeZones {
@@ -829,6 +838,7 @@ class SettingsRepository(context: Context) {
             appendValue("sync_interval_ms", syncIntervalMs.value)
             appendValue("bottom_nav_bar_passthrough_enabled", bottomNavBarPassthroughEnabled.value)
             appendValue("auto_start_on_boot_enabled", autoStartOnBootEnabled.value)
+            appendValue("accessibility_auto_restore_enabled", accessibilityAutoRestoreEnabled.value)
             appendValue("debug_overlay_enabled", debugOverlayEnabled.value)
             appendValue("quick_toggle_overlay_enabled", quickToggleOverlayEnabled.value)
             appendValue("quick_toggle_right_auto_rotate_enabled", quickToggleRightAutoRotateEnabled.value)
@@ -1002,6 +1012,7 @@ class SettingsRepository(context: Context) {
         const val KEY_HID_MOVE_CHUNK_SIZE = "hid_move_chunk_size"
         const val KEY_POINTER_MOVE_DEADBAND_PX = "pointer_move_deadband_px"
         const val KEY_AUTO_START_ON_BOOT_ENABLED = "auto_start_on_boot_enabled"
+        const val KEY_ACCESSIBILITY_AUTO_RESTORE_ENABLED = "accessibility_auto_restore_enabled"
         const val KEY_HAPTIC_TOUCH_CONTACT_INTENSITY = "haptic_touch_contact_intensity"
         const val KEY_HAPTIC_CLICK_INTENSITY = "haptic_click_intensity"
         const val KEY_HAPTIC_RIGHT_CLICK_INTENSITY = "haptic_right_click_intensity"
@@ -1093,6 +1104,7 @@ class SettingsRepository(context: Context) {
         const val DEFAULT_HID_MOVE_CHUNK_SIZE = 8
         const val DEFAULT_POINTER_MOVE_DEADBAND_PX = 0.5f
         const val DEFAULT_AUTO_START_ON_BOOT_ENABLED = false
+        const val DEFAULT_ACCESSIBILITY_AUTO_RESTORE_ENABLED = true
         const val DEFAULT_HAPTIC_TOUCH_CONTACT_INTENSITY = 0
         const val DEFAULT_HAPTIC_CLICK_INTENSITY = 0
         const val DEFAULT_HAPTIC_RIGHT_CLICK_INTENSITY = 175

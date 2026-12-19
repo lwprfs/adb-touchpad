@@ -30,6 +30,8 @@ class RuntimeActions(private val container: AppContainer) {
     }
 
     fun stopCapture() {
+        // An explicit stop must never be undone by the "restore after reconnect" logic.
+        container.restoreCaptureWanted.value = false
         container.overlayDesired.value = false
         TouchpadAccessibilityService.instance?.requestManualReconcile(reason = "ui_stop")
         if (container.settingsRepository.stopAlsoDisconnects.value) {
@@ -39,6 +41,7 @@ class RuntimeActions(private val container: AppContainer) {
     }
 
     fun emergencyStop() {
+        container.restoreCaptureWanted.value = false
         val service = TouchpadAccessibilityService.instance
         if (service != null) {
             service.emergencyStop(reason = "ui_button")

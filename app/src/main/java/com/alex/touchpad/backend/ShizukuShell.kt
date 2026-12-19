@@ -22,7 +22,7 @@ object ShizukuShell {
     const val PACKAGE = "moe.shizuku.privileged.api"
 
     fun isInstalled(context: Context): Boolean =
-        runCatching { context.packageManager.getPackageInfo(PACKAGE, 0) }.isSuccess
+        runCatching { context.packageManager.getPackageInfo(PACKAGE, PackageManager.PackageInfoFlags.of(0)) }.isSuccess
 
     fun isRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
